@@ -81,10 +81,16 @@ form.entry label.wide{grid-column:span 2}
 .settings label.row{display:flex;align-items:center;gap:8px;margin:6px 0}
 .settings textarea{width:100%;min-height:60px}
 .mini-tag{font-size:11px;border:1px solid var(--border);border-radius:6px;padding:1px 6px;color:var(--ink2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;background:var(--wash)}
+.memo{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
+h3{font-size:13px;margin:14px 0 6px;color:var(--ink2);font-weight:600}
+details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 0}
 @media (max-width:520px){.wrap{padding:10px}.hero{font-size:22px}form.entry label.wide{grid-column:auto}}
 </style>
 </head>
 <body>
+
 <div id="login-view" hidden>
   <div class="card">
     <h1 style="font-size:20px;margin:0 0 8px">투자 · 가계부 대시보드</h1>
@@ -103,6 +109,7 @@ form.entry label.wide{grid-column:span 2}
   <div id="banner-err" class="banner err" hidden></div>
   <nav class="tabs">
     <button data-tab="invest" class="on">투자</button>
+    <button data-tab="market">시장</button>
     <button data-tab="budget">가계부</button>
     <button data-tab="settings">설정</button>
   </nav>
@@ -170,6 +177,105 @@ form.entry label.wide{grid-column:span 2}
     </section>
   </div>
 
+  <!-- 시장 -->
+  <div id="tab-market" hidden>
+    <div class="filters">
+      <select id="mk-period" aria-label="기간">
+        <option value="1m">이번 달</option>
+        <option value="3m" selected>최근 3개월</option>
+        <option value="ytd">올해</option>
+        <option value="all">전체 기간</option>
+      </select>
+    </div>
+    <div class="grid cards" id="mk-cards"></div>
+    <div class="grid two">
+      <section class="card">
+        <h2>코스피 · 코스닥 등락률</h2>
+        <p class="hint">기록한 날의 지수 등락률 (%)</p>
+        <div class="chart"><canvas id="c-idx"></canvas><div class="empty" id="e-idx" hidden>이 기간에 지수 기록이 없어요</div></div>
+      </section>
+      <section class="card">
+        <h2>상한가 · 20% 이상 종목 수</h2>
+        <p class="hint">날마다 기록한 종목 수</p>
+        <div class="chart"><canvas id="c-uh"></canvas><div class="empty" id="e-uh" hidden>이 기간에 상한가 기록이 없어요</div></div>
+      </section>
+    </div>
+    <div class="grid two">
+      <section class="card">
+        <h2>자주 나온 테마</h2>
+        <p class="hint">주도주와 상한가 종목에 붙은 테마를 센 횟수 (상위 12개)</p>
+        <div class="chart" id="theme-box"><canvas id="c-theme"></canvas><div class="empty" id="e-theme" hidden>이 기간에 종목 기록이 없어요</div></div>
+      </section>
+      <section class="card">
+        <h2>코스피 수급 누적</h2>
+        <p class="hint">개인 · 외국인 · 기관 순매수를 날짜순으로 더한 값 (기록한 단위 그대로)</p>
+        <div class="chart"><canvas id="c-sup"></canvas><div class="empty" id="e-sup" hidden>이 기간에 수급 기록이 없어요</div></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="filters" style="margin-bottom:4px">
+        <h2 style="flex:1;margin:0">날짜별 기록</h2>
+        <div class="month-nav">
+          <button class="btn ghost" id="d-prev" aria-label="이전 기록">‹</button>
+          <select id="mk-day" aria-label="날짜"></select>
+          <button class="btn ghost" id="d-next" aria-label="다음 기록">›</button>
+        </div>
+      </div>
+      <div id="mk-detail"></div>
+    </section>
+    <section class="card">
+      <h2>시장 기록 추가 · 고치기</h2>
+      <p class="hint">같은 날짜로 저장하면 그날 기록이 새 값으로 바뀌어요. 비워 둔 칸은 그대로 둬요.</p>
+      <form class="entry" id="mk-form">
+        <label>날짜<input type="date" name="date" required></label>
+        <label>코스피<input name="kospi" inputmode="decimal" placeholder="예: 4,100.25"></label>
+        <label>코스피 등락 %<input name="kospiC" inputmode="decimal" placeholder="예: +1.2"></label>
+        <label>코스닥<input name="kosdaq" inputmode="decimal"></label>
+        <label>코스닥 등락 %<input name="kosdaqC" inputmode="decimal"></label>
+        <label>나스닥100 선물<input name="ndx" inputmode="decimal"></label>
+        <label>나스닥 등락 %<input name="ndxC" inputmode="decimal"></label>
+        <label class="wide">주도 섹터 (쉼표로 구분)<input name="sectors" placeholder="예: 반도체, 로봇"></label>
+        <details class="more" style="grid-column:1/-1"><summary>수급 (개인 · 외국인 · 기관 순매수)</summary>
+          <div class="entry" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+            <label>코스피 개인<input name="supKpInd" inputmode="decimal"></label>
+            <label>코스피 외국인<input name="supKpFor" inputmode="decimal"></label>
+            <label>코스피 기관<input name="supKpIns" inputmode="decimal"></label>
+            <label>코스닥 개인<input name="supKdInd" inputmode="decimal"></label>
+            <label>코스닥 외국인<input name="supKdFor" inputmode="decimal"></label>
+            <label>코스닥 기관<input name="supKdIns" inputmode="decimal"></label>
+            <label>선물 개인<input name="supFtInd" inputmode="decimal"></label>
+            <label>선물 외국인<input name="supFtFor" inputmode="decimal"></label>
+            <label>선물 기관<input name="supFtIns" inputmode="decimal"></label>
+          </div>
+        </details>
+        <label style="grid-column:1/-1">메모<textarea name="memo" rows="3"></textarea></label>
+        <button class="btn" type="submit">저장</button>
+      </form>
+      <h3>종목 추가</h3>
+      <form class="entry" id="mk-stock-form">
+        <label>날짜<input type="date" name="date" required></label>
+        <label>구분<select name="kind">
+          <option value="lead">주도주</option>
+          <option value="상한가">상한가</option>
+          <option value="20%이상">20% 이상</option>
+        </select></label>
+        <label>종목<input name="name" required></label>
+        <label>테마<input name="theme" placeholder="예: 반도체"></label>
+        <label>등락률<input name="change" placeholder="예: 29.9%"></label>
+        <label>가격<input name="price" inputmode="decimal"></label>
+        <label>거래대금<input name="vol" inputmode="decimal"></label>
+        <label>시간<input name="time" placeholder="예: 09:30"></label>
+        <button class="btn" type="submit">추가</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>테마주 목록</h2>
+      <p class="hint">테마를 고르면 세부 테마별 종목이 나와요. 상한가 횟수는 기존 대시보드에 적어 둔 값이에요.</p>
+      <div class="chips" id="theme-chips" style="margin-bottom:10px"></div>
+      <div id="theme-list"></div>
+    </section>
+  </div>
+
   <!-- 가계부 -->
   <div id="tab-budget" hidden>
     <div class="filters">
@@ -229,7 +335,7 @@ form.entry label.wide{grid-column:span 2}
     </section>
     <section class="card">
       <h2>기존 대시보드 데이터 가져오기</h2>
-      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요. 이 대시보드에서 내보낸 파일이나 선물 기록 파일도 여기서 가져올 수 있어요.</p>
+      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요. 마켓 캘린더 · 상한가 캘린더 · 테마주 목록은 시장 탭으로 들어가요 (같은 날짜는 덮어써서 여러 번 가져와도 괜찮아요). 이 대시보드에서 내보낸 파일이나 선물 기록 파일도 여기서 가져올 수 있어요.</p>
       <input type="file" id="import-file" accept=".json,application/json">
       <p class="hint" id="import-msg" style="margin-top:8px"></p>
     </section>
@@ -263,8 +369,8 @@ const DEFAULT_SETTINGS = {
 const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','all':'전체 기간'};
 
 const S = {
-  invest:[], tx:[], settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
-  ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date())},
+  invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:''},
 };
 let store = null;
 
@@ -308,9 +414,9 @@ function css(v){return getComputedStyle(document.documentElement).getPropertyVal
 function mkt(id){return MARKETS.find(m=>m.id===id) || {id, name:id, color:'--s1'};}
 function visibleMarkets(){return MARKETS.map(m=>m.id).filter(id=>S.settings.visibleMarkets.includes(id));}
 function marketsInView(){return S.ui.market==='all' ? visibleMarkets() : [S.ui.market];}
-function periodStart(){
+function periodStart(p=S.ui.period){
   const d=new Date();
-  switch(S.ui.period){
+  switch(p){
     case '1m': return ym(d)+'-01';
     case '3m': d.setDate(d.getDate()-90); return ymd(d);
     case 'ytd': return d.getFullYear()+'-01-01';
@@ -326,7 +432,7 @@ function drawChart(id, cfg){
   if(charts[id]) charts[id].destroy();
   charts[id] = new Chart(document.getElementById(id), cfg);
 }
-function baseOptions({legend=false, horizontal=false, dateLabels=false, ccy='KRW'}={}){
+function baseOptions({legend=false, horizontal=false, dateLabels=false, ccy='KRW', fmt=null, stacked=false}={}){
   const ink2=css('--ink2'), grid=css('--grid'), axis=css('--axis');
   const valAxis={grid:{color:grid}, border:{display:false}, ticks:{color:ink2, callback:v=>short(v)}};
   const catAxis={grid:{display:false}, border:{color:axis}, ticks:{color:ink2, maxRotation:0, autoSkip:true, maxTicksLimit:horizontal?50:8}};
@@ -339,10 +445,10 @@ function baseOptions({legend=false, horizontal=false, dateLabels=false, ccy='KRW
       legend:{display:legend, position:'top', align:'start', labels:{color:ink2, boxWidth:10, boxHeight:10, useBorderRadius:true, borderRadius:3}},
       tooltip:{callbacks:{label:ctx=>{
         const v=horizontal?ctx.parsed.x:ctx.parsed.y;
-        return (ctx.dataset.label?ctx.dataset.label+': ':'')+money(v,ccy);
+        return (ctx.dataset.label?ctx.dataset.label+': ':'')+(fmt?fmt(v):money(v,ccy));
       }}},
     },
-    scales: horizontal ? {x:valAxis, y:catAxis} : {x:catAxis, y:valAxis},
+    scales: horizontal ? {x:{...valAxis,stacked}, y:{...catAxis,stacked}} : {x:{...catAxis,stacked}, y:{...valAxis,stacked}},
   };
 }
 
@@ -501,6 +607,126 @@ function updateInvForm(){
   f.amount.step=usdt?'0.01':'1';
 }
 
+/* ---------- 시장 ---------- */
+const MK_SUP=[['Kp','코스피'],['Kd','코스닥'],['Ft','선물']], MK_WHO=[['Ind','개인'],['For','외국인'],['Ins','기관']];
+const MK_FIELDS=['kospi','kospiC','kosdaq','kosdaqC','ndx','ndxC', ...MK_SUP.flatMap(([g])=>MK_WHO.map(([w])=>'sup'+g+w)), 'memo'];
+function pnum(v){
+  if(v==null) return null;
+  const s=String(v).replace(/[,%\s원억]/g,'');
+  if(s===''||s==='-'||s==='+') return null;
+  const n=Number(s); return Number.isFinite(n)?n:null;
+}
+function chg(v){
+  const n=pnum(v); if(n==null) return '—';
+  return `<span class="${n>0?'pos':n<0?'neg':''}">${n>0?'+':''}${n.toFixed(2)}%</span>`;
+}
+function sgnNum(v){
+  const n=pnum(v); if(n==null) return '—';
+  return `<span class="${n>0?'pos':n<0?'neg':''}">${n>0?'+':''}${n.toLocaleString('ko-KR')}</span>`;
+}
+function htmlText(s){
+  return String(s||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(div|p|li)>/gi,'\n').replace(/<[^>]+>/g,'')
+    .replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&')
+    .replace(/\n{3,}/g,'\n\n').trim();
+}
+function mkDays(){return S.market.filter(d=>d.date).slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);}
+function stockTable(title, d, key, cols, heads){
+  const arr=d[key]||[]; if(!arr.length) return '';
+  return `<h3>${title} (${arr.length})</h3><div class="tbl-wrap"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>`+
+    arr.map((s,i)=>'<tr>'+cols.map((c,k)=>`<td${k===0||c==='theme'?' class="l"':''}>${c==='change'?chg(s[c]):esc(s[c]||'')}</td>`).join('')+
+      `<td><button class="del" data-mkdel="${esc(d.date)}|${key}|${i}" aria-label="삭제">✕</button></td></tr>`).join('')+'</tbody></table></div>';
+}
+function dayHtml(d){
+  const m=d.market||{};
+  let h='';
+  const idx=[['kospi','코스피'],['kosdaq','코스닥'],['ndx','나스닥100 선물']].filter(([k])=>m[k]||m[k+'C']);
+  if(idx.length) h+='<div class="tbl-wrap"><table><thead><tr><th>지수</th><th>값</th><th>등락</th></tr></thead><tbody>'+
+    idx.map(([k,n])=>`<tr><td>${n}</td><td>${esc(m[k]||'—')}</td><td>${chg(m[k+'C'])}</td></tr>`).join('')+'</tbody></table></div>';
+  if(MK_SUP.some(([g])=>MK_WHO.some(([w])=>pnum(m['sup'+g+w])!=null)))
+    h+='<h3>수급 (순매수)</h3><div class="tbl-wrap"><table><thead><tr><th></th>'+MK_WHO.map(w=>`<th>${w[1]}</th>`).join('')+'</tr></thead><tbody>'+
+      MK_SUP.map(([g,n])=>`<tr><td>${n}</td>`+MK_WHO.map(([w])=>`<td>${sgnNum(m['sup'+g+w])}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>';
+  if((d.sectors||[]).length) h+='<h3>주도 섹터</h3><div class="chips">'+d.sectors.map(s=>`<span class="tag">${esc(s)}</span>`).join('')+'</div>';
+  if(m.memo) h+='<h3>메모</h3><div class="memo">'+esc(m.memo)+'</div>';
+  h+=stockTable('주도주', d, 'stocks', ['name','theme','change','price','vol','time'], ['종목','테마','등락률','가격','거래대금','시간']);
+  h+=stockTable('상한가 · 20% 이상', d, 'uh', ['name','type','theme','change','vol','time'], ['종목','구분','테마','등락률','거래대금','시간']);
+  return h || '<p class="hint">이 날은 적어 둔 내용이 없어요.</p>';
+}
+function renderMarket(){
+  const start=periodStart(S.ui.mkPeriod), label=PERIOD_LABEL[S.ui.mkPeriod];
+  $('#mk-period').value=S.ui.mkPeriod;
+  const all=mkDays(), days=all.filter(d=>d.date>=start);
+  const isUh=s=>s.type!=='20%이상';
+  const uhTot=days.reduce((n,d)=>n+(d.uh||[]).filter(isUh).length,0), upTot=days.reduce((n,d)=>n+(d.uh||[]).filter(s=>!isUh(s)).length,0);
+  const cnt={};
+  for(const d of days) for(const s of [...(d.stocks||[]), ...(d.uh||[])]){const t=String(s.theme||'').trim(); if(t) cnt[t]=(cnt[t]||0)+1;}
+  const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,12);
+  const last=all.filter(d=>d.market && pnum(d.market.kospi)!=null).pop();
+  const lm=last?last.market:{};
+
+  $('#mk-cards').innerHTML=`
+    <div class="card"><div class="stat-head">기록한 날 · ${label}</div><div class="hero">${days.length}일</div>
+      <div class="sub">전체 ${all.length}일${all.length?` · ${all[0].date} ~ ${all[all.length-1].date}`:''}</div>
+      <dl class="kv"><div><dt>상한가</dt><dd>${uhTot}개</dd></div><div><dt>20% 이상</dt><dd>${upTot}개</dd></div></dl></div>
+    <div class="card"><div class="stat-head">가장 자주 나온 테마 · ${label}</div><div class="hero">${top[0]?esc(top[0]):'—'}</div>
+      <div class="sub">${top[0]?cnt[top[0]]+'번':'종목 기록이 없어요'}</div>
+      <dl class="kv">${top.slice(1,3).map((t,i)=>`<div><dt>${i+2}위</dt><dd>${esc(t)} · ${cnt[t]}번</dd></div>`).join('')}</dl></div>
+    <div class="card"><div class="stat-head">최근 지수${last?' · '+last.date:''}</div><div class="hero">${last?esc(lm.kospi):'—'}</div>
+      <div class="sub">코스피 ${last?chg(lm.kospiC):''}</div>
+      <dl class="kv"><div><dt>코스닥</dt><dd>${lm.kosdaq?esc(lm.kosdaq)+' '+chg(lm.kosdaqC):'—'}</dd></div>
+        <div><dt>나스닥100 선물</dt><dd>${lm.ndx?esc(lm.ndx)+' '+chg(lm.ndxC):'—'}</dd></div></dl></div>`;
+
+  const pct=v=>(v>0?'+':'')+v.toFixed(2)+'%';
+  // 지수 등락률
+  const iDays=days.filter(d=>d.market && (pnum(d.market.kospiC)!=null || pnum(d.market.kosdaqC)!=null));
+  $('#e-idx').hidden=iDays.length>0;
+  const line=(label,color,data)=>({label, data, borderColor:css(color), backgroundColor:css(color), borderWidth:2, pointRadius:data.length<2?4:0, pointHoverRadius:5, tension:0, spanGaps:true});
+  drawChart('c-idx',{type:'line', data:{labels:iDays.map(d=>d.date), datasets:[
+      line('코스피','--s1',iDays.map(d=>pnum(d.market.kospiC))),
+      line('코스닥','--s2',iDays.map(d=>pnum(d.market.kosdaqC)))]},
+    options:baseOptions({legend:true, dateLabels:true, fmt:pct})});
+
+  // 상한가 수
+  const uDays=days.filter(d=>(d.uh||[]).length);
+  $('#e-uh').hidden=uDays.length>0;
+  const bar=(label,color,data)=>({label, data, backgroundColor:css(color), borderColor:css('--surface'), borderWidth:{top:2}, borderRadius:2, borderSkipped:'start', maxBarThickness:18});
+  drawChart('c-uh',{type:'bar', data:{labels:uDays.map(d=>d.date), datasets:[
+      bar('상한가','--s1',uDays.map(d=>(d.uh||[]).filter(isUh).length)),
+      bar('20% 이상','--s4',uDays.map(d=>(d.uh||[]).filter(s=>!isUh(s)).length))]},
+    options:baseOptions({legend:true, dateLabels:true, stacked:true, fmt:v=>v+'개'})});
+
+  // 자주 나온 테마
+  $('#theme-box').style.height=Math.max(220, top.length*28+40)+'px';
+  $('#e-theme').hidden=top.length>0;
+  drawChart('c-theme',{type:'bar', data:{labels:top, datasets:[{label:'횟수', data:top.map(t=>cnt[t]),
+      backgroundColor:css('--s1'), borderRadius:4, borderSkipped:'start', maxBarThickness:18}]},
+    options:baseOptions({horizontal:true, fmt:v=>v+'번'})});
+
+  // 코스피 수급 누적
+  const sDays=days.filter(d=>d.market && MK_WHO.some(([w])=>pnum(d.market['supKp'+w])!=null));
+  $('#e-sup').hidden=sDays.length>0;
+  drawChart('c-sup',{type:'line', data:{labels:sDays.map(d=>d.date), datasets:MK_WHO.map(([w,n],i)=>{
+      let run=0; return line(n,['--s1','--s2','--s3'][i], sDays.map(d=>run+=pnum(d.market['supKp'+w])||0));})},
+    options:baseOptions({legend:true, dateLabels:true, fmt:v=>Math.round(v).toLocaleString('ko-KR')})});
+
+  // 날짜별 기록
+  const desc=all.slice().reverse();
+  if(!S.ui.mkDay || !all.some(d=>d.date===S.ui.mkDay)) S.ui.mkDay=desc[0]?desc[0].date:'';
+  $('#mk-day').innerHTML=desc.map(d=>`<option value="${esc(d.date)}">${esc(d.date)}</option>`).join('');
+  $('#mk-day').value=S.ui.mkDay;
+  const cur=all.find(d=>d.date===S.ui.mkDay);
+  $('#mk-detail').innerHTML=cur ? dayHtml(cur) : '<p class="hint">시장 기록이 없어요. 아래에서 추가하거나, 설정에서 기존 대시보드 데이터를 가져와 주세요.</p>';
+
+  // 테마주 목록
+  const th=Array.isArray(S.themes)?S.themes:[];
+  if(!th.some(t=>t.name===S.ui.theme)) S.ui.theme=th[0]?th[0].name:'';
+  $('#theme-chips').innerHTML=th.map(t=>`<button class="chip ${t.name===S.ui.theme?'on':''}" data-theme="${esc(t.name)}">${esc(t.name)}</button>`).join('');
+  const sel=th.find(t=>t.name===S.ui.theme);
+  $('#theme-list').innerHTML=!sel ? '<p class="hint">테마주 목록이 없어요. 설정에서 기존 대시보드 데이터를 가져오면 들어와요.</p>' :
+    (sel.subs||[]).map(sub=>`<h3>${esc(sub.name)} (${(sub.stocks||[]).length})</h3><div class="tbl-wrap"><table><thead><tr><th>종목</th><th>코드</th><th>상한가 횟수</th><th>등급</th></tr></thead><tbody>`+
+      (sub.stocks||[]).slice().sort((a,b)=>num(b.uh)-num(a.uh)).map(s=>`<tr><td>${esc(s.n)}</td><td>${esc(s.c)}</td><td>${num(s.uh)}</td><td>${esc(s.fi)}</td></tr>`).join('')+
+      '</tbody></table></div>').join('');
+}
+
 /* ---------- 가계부 ---------- */
 function shiftMonth(m, k){const [y,mo]=m.split('-').map(Number); return ym(new Date(y, mo-1+k, 1));}
 function renderBudget(){
@@ -601,6 +827,29 @@ async function importRecords(json){
   return {inv:inv.length, tx:tx.length};
 }
 
+// 시장 기록 · 테마주 가져오기 (날짜마다 덮어써서 여러 번 가져와도 두 번 들어가지 않음)
+async function importMarket(json){
+  const by={}, isDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d), day=d=>by[d]=by[d]||{date:d};
+  for(const [d,v] of Object.entries(json.marketCalendar||{})){
+    if(!isDay(d) || !v) continue;
+    const o=day(d);
+    if(v.market && typeof v.market==='object'){ const m={...v.market}; if(m.memo) m.memo=htmlText(m.memo); o.market=m; }
+    if(Array.isArray(v.sectors)) o.sectors=v.sectors.filter(Boolean);
+    if(Array.isArray(v.stocks)) o.stocks=v.stocks.filter(s=>s && s.name);
+  }
+  for(const [d,v] of Object.entries(json.uhCalendar||{})){
+    if(isDay(d) && v && Array.isArray(v.stocks)) day(d).uh=v.stocks.filter(s=>s && s.name);
+  }
+  for(const r of (Array.isArray(json.market)?json.market:[])){ if(r && isDay(r.date)){ const {id,...o}=r; by[r.date]=o; } }
+  const list=Object.values(by).map(o=>[o.date,o]);
+  if(list.length) await store.putMany('market', list);
+  let th=[];
+  if(Array.isArray(json.themes)) th=json.themes.filter(t=>t && t.name);
+  else if(json.themeStocks && typeof json.themeStocks==='object') th=Object.entries(json.themeStocks).map(([name,v])=>({name, subs:(v && v.subs)||[]}));
+  if(th.length) await store.saveThemes(th);
+  return {days:list.length, themes:th.length};
+}
+
 /* ---------- 저장소: Firebase ---------- */
 async function firebaseStore(){
   const base='https://www.gstatic.com/firebasejs/'+FB_VER+'/';
@@ -630,10 +879,21 @@ async function firebaseStore(){
         if(s.exists()) S.settings={...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...s.data()};
         onData();
       }, onErr));
+      unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
+      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; onData();}, onErr));
     },
     add:(name,obj)=>F.addDoc(col(name),obj),
     remove:(name,id)=>F.deleteDoc(F.doc(db,'users',uid,name,id)),
     saveSettings:o=>F.setDoc(F.doc(db,'users',uid,'meta','settings'),o),
+    saveThemes:list=>F.setDoc(F.doc(db,'users',uid,'meta','themes'),{list}),
+    put:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),obj,{merge:true}),
+    async putMany(name,list){
+      for(let i=0;i<list.length;i+=400){
+        const b=F.writeBatch(db);
+        list.slice(i,i+400).forEach(([id,o])=>b.set(F.doc(db,'users',uid,name,id),o,{merge:true}));
+        await b.commit();
+      }
+    },
     async addMany(name,arr){
       for(let i=0;i<arr.length;i+=400){
         const b=F.writeBatch(db);
@@ -668,6 +928,25 @@ function demoStore(){
         if(rnd()>0.2) S.tx.push({id:id(),date:mm+'-'+pad(1+Math.floor(rnd()*27)),type:'지출',cat:c,amount:Math.round(rnd()*300000/100)*100,title:'예시'});
       });
     }
+    const TH=['반도체','로봇','2차전지','바이오','조선','방산'], f=v=>(v>0?'+':'')+v.toFixed(2)+'%';
+    let kp=4000, kd=900;
+    for(let k=60;k>=0;k--){
+      const dt=new Date(); dt.setDate(dt.getDate()-k); if(dt.getDay()===0||dt.getDay()===6) continue;
+      const a=(rnd()-0.48)*3, b=(rnd()-0.5)*4; kp*=1+a/100; kd*=1+b/100;
+      const pick=()=>TH[Math.floor(rnd()*rnd()*TH.length)];
+      S.market.push({id:ymd(dt), date:ymd(dt),
+        market:{kospi:kp.toFixed(2), kospiC:f(a), kosdaq:kd.toFixed(2), kosdaqC:f(b), supKpInd:String(Math.round((rnd()-0.5)*8000)), supKpFor:String(Math.round((rnd()-0.5)*6000)), supKpIns:String(Math.round((rnd()-0.5)*4000)), memo:k%7?'':'예시 메모'},
+        sectors:[pick(),pick()].filter((x,i,s)=>s.indexOf(x)===i),
+        stocks:Array.from({length:3+Math.floor(rnd()*5)},(_,i)=>({name:'예시종목'+(i+1), theme:pick(), price:String(Math.round(rnd()*90000+5000)), change:f(rnd()*15), vol:'', time:''})),
+        uh:Array.from({length:Math.floor(rnd()*12)},(_,i)=>({name:'상한가'+(i+1), type:rnd()>0.35?'상한가':'20%이상', theme:pick(), change:'30%', vol:'', time:'09:00'}))});
+    }
+    S.themes=[{name:'반도체', subs:[{name:'HBM', stocks:[{n:'예시A',c:'000001',uh:5,fi:'A'},{n:'예시B',c:'000002',uh:2,fi:'B'}]}]},
+              {name:'로봇', subs:[{name:'협동로봇', stocks:[{n:'예시C',c:'000003',uh:3,fi:'C'}]}]}];
+  }
+  function merge(n,i,o){
+    const ex=S[n].find(x=>x.id===i);
+    if(!ex){ S[n].push({id:i,...o}); return; }
+    Object.assign(ex, o, o.market?{market:{...(ex.market||{}), ...o.market}}:{});
   }
   return {
     login(){}, logout(){location.href=location.pathname;},
@@ -677,14 +956,18 @@ function demoStore(){
     remove(n,i){S[n]=S[n].filter(x=>x.id!==i); cb(); return Promise.resolve();},
     saveSettings(o){S.settings=o; cb(); return Promise.resolve();},
     async addMany(n,arr){arr.forEach(o=>S[n].push({id:id(),...o})); cb();},
+    saveThemes(list){S.themes=list; cb(); return Promise.resolve();},
+    put(n,i,o){merge(n,i,o); cb(); return Promise.resolve();},
+    async putMany(n,list){list.forEach(([i,o])=>merge(n,i,o)); cb();},
   };
 }
 
 /* ---------- 화면 ---------- */
 function render(){
-  for(const t of ['invest','budget','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
+  for(const t of ['invest','market','budget','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.ui.tab));
   if(S.ui.tab==='invest') renderInvest();
+  else if(S.ui.tab==='market') renderMarket();
   else if(S.ui.tab==='budget') renderBudget();
   else renderSettings();
 }
@@ -698,6 +981,46 @@ function bindEvents(){
   $('#tx-type').addEventListener('change',fillTxCats);
   $('#inv-market').addEventListener('change',updateInvForm);
   $('#inv-form').kind.addEventListener('change',updateInvForm);
+
+  // 시장
+  $('#mk-period').addEventListener('change',e=>{S.ui.mkPeriod=e.target.value; render();});
+  $('#mk-day').addEventListener('change',e=>{S.ui.mkDay=e.target.value; render();});
+  const stepDay=k=>{const ds=mkDays().map(d=>d.date), i=ds.indexOf(S.ui.mkDay)+k; if(i>=0 && i<ds.length){S.ui.mkDay=ds[i]; render();}};
+  $('#d-prev').addEventListener('click',()=>stepDay(-1));
+  $('#d-next').addEventListener('click',()=>stepDay(1));
+  $('#theme-chips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]'); if(b){S.ui.theme=b.dataset.theme; render();}});
+  $('#mk-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=new FormData(e.target), date=String(f.get('date')), m={};
+    for(const k of MK_FIELDS){
+      let v=String(f.get(k)||'').trim(); if(!v) continue;
+      if(k.endsWith('C') && !v.endsWith('%')) v=(pnum(v)>0 && !v.startsWith('+')?'+':'')+v+'%';
+      m[k]=v;
+    }
+    const sectors=String(f.get('sectors')||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const o={date}; if(Object.keys(m).length) o.market=m; if(sectors.length) o.sectors=sectors;
+    if(!o.market && !o.sectors){alert('저장할 내용을 하나 이상 적어 주세요.'); return;}
+    S.ui.mkDay=date;
+    store.put('market',date,o).catch(bad);
+    for(const k of [...MK_FIELDS,'sectors']) e.target[k].value='';
+  });
+  $('#mk-stock-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=new FormData(e.target), date=String(f.get('date')), kind=f.get('kind');
+    const rec={name:String(f.get('name')).trim()};
+    for(const k of ['theme','change','price','vol','time']){const v=String(f.get(k)||'').trim(); if(v) rec[k]=v;}
+    if(rec.change && !rec.change.endsWith('%')) rec.change+='%';
+    const key=kind==='lead'?'stocks':'uh'; if(key==='uh') rec.type=kind;
+    const ex=S.market.find(d=>d.date===date)||{};
+    S.ui.mkDay=date;
+    store.put('market',date,{date, [key]:[...(ex[key]||[]), rec]}).catch(bad);
+    for(const k of ['name','theme','change','price','vol','time']) e.target[k].value='';
+  });
+  $('#mk-detail').addEventListener('click',e=>{
+    const b=e.target.closest('[data-mkdel]'); if(!b) return;
+    const [date,key,i]=b.dataset.mkdel.split('|'), d=S.market.find(x=>x.date===date); if(!d) return;
+    if(confirm('이 종목을 지울까요?')) store.put('market',date,{[key]:(d[key]||[]).filter((_,k)=>k!==Number(i))}).catch(bad);
+  });
 
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-del]'); if(!b) return;
@@ -750,15 +1073,24 @@ function bindEvents(){
     const file=e.target.files[0]; if(!file) return;
     const msg=$('#import-msg'); msg.textContent='가져오는 중…';
     try{
-      const json=JSON.parse(await file.text());
-      const r=Array.isArray(json.invest)||Array.isArray(json.tx) ? await importRecords(json) : await importV1(json);
-      msg.textContent=r ? `완료: 투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건을 가져왔어요.${r.v1?' 초기 자본이 맞는지 투자 탭에서 확인해 주세요.':''}` : '취소했어요.';
+      const json=JSON.parse(await file.text()), parts=[];
+      const has=a=>Array.isArray(a) && a.length>0;
+      if(json.marketCalendar || json.uhCalendar || json.themeStocks || has(json.market) || has(json.themes)){
+        const m=await importMarket(json); parts.push(`시장 기록 ${m.days}일, 테마 ${m.themes}개`);
+      }
+      if(has(json.invest) || has(json.tx)){
+        const r=await importRecords(json); parts.push(r?`투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건`:'투자 · 가계부 기록은 건너뜀');
+      } else if(has(json.trades) || has(json.transactions)){
+        const r=await importV1(json); parts.push(r?`투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건 (초기 자본이 맞는지 투자 탭에서 확인해 주세요)`:'매매일지 · 가계부는 건너뜀');
+      }
+      if(!parts.length) throw new Error('가져올 기록이 파일에 없어요.');
+      msg.textContent='가져왔어요: '+parts.join(' · ');
     }catch(err){ msg.textContent='가져오지 못했어요: '+err.message; }
     e.target.value='';
   });
   $('#export-btn').addEventListener('click',()=>{
     const strip=a=>a.map(({id,...r})=>r);
-    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx)},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx), market:strip(S.market), themes:S.themes},null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dashboard-export-'+ymd(new Date())+'.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
@@ -782,7 +1114,7 @@ async function main(){
     $('#login-view').hidden=true; $('#app').hidden=false;
     $('#who').textContent=u.email||'';
     showErr('');
-    S.invest=[]; S.tx=[];
+    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[];
     store.subscribe(()=>render(), err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
