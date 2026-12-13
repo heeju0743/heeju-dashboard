@@ -617,7 +617,7 @@ async function firebaseStore(){
       const p=new A.GoogleAuthProvider();
       try{ await A.signInWithPopup(auth,p); }
       catch(e){
-        if(e.code==='auth/popup-blocked' || e.code==='auth/operation-not-supported-in-this-environment') await A.signInWithRedirect(auth,p);
+        if(e.code==='auth/popup-blocked') throw new Error('로그인 창(팝업)이 차단됐어요. 주소창의 팝업 차단 아이콘을 눌러 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.');
         else throw e;
       }
     },
