@@ -148,8 +148,17 @@ form.entry label.wide{grid-column:span 2}
           <option value="dep">입금</option>
           <option value="wd">인출</option>
         </select></label>
-        <label>금액 (원)<input type="number" name="amount" min="0" step="1" inputmode="numeric" required></label>
-        <label>종목 (선택)<input name="name" placeholder="예: 나스닥 선물"></label>
+        <label><span id="inv-amt-label">금액 (원)</span><input type="number" name="amount" min="0" step="1" inputmode="decimal" required></label>
+        <label>종목 (선택)<input name="name" placeholder="예: SOXLUSDT"></label>
+        <div id="fut-fields" style="display:contents">
+          <label>포지션<select name="side"><option value="long">롱</option><option value="short">숏</option></select></label>
+          <label>레버리지 (배)<input type="number" name="lev" min="1" step="0.1" value="1" inputmode="decimal"></label>
+          <label>진입가<input type="number" name="entry" min="0" step="any" inputmode="decimal"></label>
+          <label>청산가<input type="number" name="exit" min="0" step="any" inputmode="decimal"></label>
+          <label>마진<select name="margin"><option>격리</option><option>교차</option></select></label>
+          <label>포지션 크기 (USDT)<input type="number" name="size" min="0" step="any" inputmode="decimal"></label>
+          <label>수익률 % (선택)<input type="number" name="pct" step="any" inputmode="decimal"></label>
+        </div>
         <label class="wide">메모 (선택)<input name="memo"></label>
         <button class="btn" type="submit">추가</button>
       </form>
@@ -207,6 +216,9 @@ form.entry label.wide{grid-column:span 2}
       <h2>시장</h2>
       <p class="hint">쉬고 있는 시장은 끄면 화면과 차트에서 숨겨져요. 기록은 지워지지 않아요.</p>
       <div id="set-markets"></div>
+      <p class="hint" style="margin-top:12px">선물은 USDT로 기록해요. 여러 시장을 합쳐 볼 때만 아래 환율로 원화로 바꿔 보여 줘요.</p>
+      <label class="row">1 USDT =<input type="number" id="set-rate" min="1" step="1" style="width:110px">원
+        <button class="btn ghost" id="rate-save">환율 저장</button></label>
     </section>
     <section class="card">
       <h2>가계부 카테고리</h2>
@@ -217,7 +229,7 @@ form.entry label.wide{grid-column:span 2}
     </section>
     <section class="card">
       <h2>기존 대시보드 데이터 가져오기</h2>
-      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요.</p>
+      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요. 이 대시보드에서 내보낸 파일이나 선물 기록 파일도 여기서 가져올 수 있어요.</p>
       <input type="file" id="import-file" accept=".json,application/json">
       <p class="hint" id="import-msg" style="margin-top:8px"></p>
     </section>
@@ -237,13 +249,14 @@ const firebaseConfig = {apiKey:"AIzaSyBwVf-Hu88_7HD274T-XZ8C6X-8NW4FpZM",authDom
 
 // 시장마다 색은 고정 (숨겨도 다른 시장 색이 바뀌지 않음)
 const MARKETS = [
-  {id:'dom', name:'국내 주식', color:'--s1'},
-  {id:'us',  name:'미국 주식', color:'--s2'},
-  {id:'fut', name:'선물',     color:'--s3'},
-  {id:'coin',name:'코인',     color:'--s4'},
+  {id:'dom', name:'국내 주식', color:'--s1', ccy:'KRW'},
+  {id:'us',  name:'미국 주식', color:'--s2', ccy:'KRW'},
+  {id:'fut', name:'선물',     color:'--s3', ccy:'USDT'},
+  {id:'coin',name:'코인',     color:'--s4', ccy:'KRW'},
 ];
 const DEFAULT_SETTINGS = {
   visibleMarkets:['dom','us','fut'],
+  usdtKrw:1400,
   expCats:['식비','카페','차량관리','쇼핑','의료/건강','문화/여가','투자','저축','대출상환(원금)','대출이자','기타'],
   incCats:['급여','투자수익','기타수입'],
 };
@@ -263,10 +276,22 @@ function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate
 function ym(d){return d.getFullYear()+'-'+pad(d.getMonth()+1);}
 function num(v){const n=Number(v);return Number.isFinite(n)?n:0;}
 function won(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
-function signed(n){
-  if(!n) return '0원';
+function money(n, ccy='KRW'){
+  if(ccy==='USDT') return (Math.round(n*100)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2})+' USDT';
+  return won(n);
+}
+function signed(n, ccy='KRW'){
+  if(!n) return money(0,ccy);
   const cls=n>0?'pos':'neg', sym=n>0?'▲ ':'▼ ';
-  return `<span class="${cls}">${sym}${Math.abs(Math.round(n)).toLocaleString('ko-KR')}원</span>`;
+  return `<span class="${cls}">${sym}${money(Math.abs(n),ccy)}</span>`;
+}
+// 선물은 USDT, 나머지는 원화. 여러 시장을 합쳐 볼 때는 원화로 환산
+function ccyOf(id){return mkt(id).ccy || 'KRW';}
+function usdtRate(){return num(S.settings.usdtKrw) || 1400;}
+function viewCcy(ids){return ids.length && ids.every(id=>ccyOf(id)===ccyOf(ids[0])) ? ccyOf(ids[0]) : 'KRW';}
+function amtIn(e, ccy){
+  const a=num(e.amount), from=ccyOf(e.market);
+  return from===ccy ? a : (from==='USDT' ? a*usdtRate() : a/usdtRate());
 }
 function pctTxt(p){
   if(p==null) return '—';
@@ -277,7 +302,7 @@ function short(v){
   const a=Math.abs(v), s=v<0?'-':'';
   if(a>=1e8) return s+(a/1e8).toFixed(1).replace(/\.0$/,'')+'억';
   if(a>=1e4) return s+Math.round(a/1e4).toLocaleString('ko-KR')+'만';
-  return s+Math.round(a).toLocaleString('ko-KR');
+  return s+a.toLocaleString('ko-KR',{maximumFractionDigits:2});
 }
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
 function mkt(id){return MARKETS.find(m=>m.id===id) || {id, name:id, color:'--s1'};}
@@ -301,7 +326,7 @@ function drawChart(id, cfg){
   if(charts[id]) charts[id].destroy();
   charts[id] = new Chart(document.getElementById(id), cfg);
 }
-function baseOptions({legend=false, horizontal=false, dateLabels=false}={}){
+function baseOptions({legend=false, horizontal=false, dateLabels=false, ccy='KRW'}={}){
   const ink2=css('--ink2'), grid=css('--grid'), axis=css('--axis');
   const valAxis={grid:{color:grid}, border:{display:false}, ticks:{color:ink2, callback:v=>short(v)}};
   const catAxis={grid:{display:false}, border:{color:axis}, ticks:{color:ink2, maxRotation:0, autoSkip:true, maxTicksLimit:horizontal?50:8}};
@@ -314,7 +339,7 @@ function baseOptions({legend=false, horizontal=false, dateLabels=false}={}){
       legend:{display:legend, position:'top', align:'start', labels:{color:ink2, boxWidth:10, boxHeight:10, useBorderRadius:true, borderRadius:3}},
       tooltip:{callbacks:{label:ctx=>{
         const v=horizontal?ctx.parsed.x:ctx.parsed.y;
-        return (ctx.dataset.label?ctx.dataset.label+': ':'')+won(v);
+        return (ctx.dataset.label?ctx.dataset.label+': ':'')+money(v,ccy);
       }}},
     },
     scales: horizontal ? {x:valAxis, y:catAxis} : {x:catAxis, y:valAxis},
@@ -323,13 +348,14 @@ function baseOptions({legend=false, horizontal=false, dateLabels=false}={}){
 
 /* ---------- 투자 ---------- */
 function statsFor(ids, start){
-  const r={dep:0,wd:0,pnl:0,pDep:0,pWd:0,pPnl:0};
+  const ccy=viewCcy(ids);
+  const r={ccy, mixed:ids.some(id=>ccyOf(id)!==ccy), dep:0,wd:0,pnl:0,pDep:0,pWd:0,pPnl:0,n:0,win:0};
   for(const e of S.invest){
     if(!ids.includes(e.market)) continue;
-    const a=num(e.amount), inP=e.date>=start;
+    const a=amtIn(e,ccy), inP=e.date>=start;
     if(e.kind==='dep'){r.dep+=a; if(inP) r.pDep+=a;}
     else if(e.kind==='wd'){r.wd+=a; if(inP) r.pWd+=a;}
-    else {r.pnl+=a; if(inP) r.pPnl+=a;}
+    else {r.pnl+=a; if(inP){r.pPnl+=a; r.n++; if(a>0) r.win++;}}
   }
   r.bal=r.dep-r.wd+r.pnl;
   r.rate=r.dep>0 ? r.pnl/r.dep*100 : null;
@@ -338,15 +364,27 @@ function statsFor(ids, start){
 function statCard(title, color, s){
   return `<div class="card">
     <div class="stat-head">${color?`<i class="dot" style="background:var(${color})"></i>`:''}${esc(title)}</div>
-    <div class="hero">${won(s.bal)}</div>
-    <div class="sub">현재 자본</div>
+    <div class="hero">${money(s.bal,s.ccy)}</div>
+    <div class="sub">현재 자본${s.mixed?` · 원화 환산 (1 USDT = ${usdtRate().toLocaleString('ko-KR')}원)`:''}</div>
     <dl class="kv">
-      <div><dt>수익 금액</dt><dd>${signed(s.pPnl)}</dd></div>
+      <div><dt>수익 금액</dt><dd>${signed(s.pPnl,s.ccy)}</dd></div>
       <div><dt>누적 수익률</dt><dd>${pctTxt(s.rate)}</dd></div>
-      <div><dt>입금</dt><dd>${won(s.pDep)}</dd></div>
-      <div><dt>인출 금액</dt><dd>${won(s.pWd)}</dd></div>
+      <div><dt>입금</dt><dd>${money(s.pDep,s.ccy)}</dd></div>
+      <div><dt>인출 금액</dt><dd>${money(s.pWd,s.ccy)}</dd></div>
+      <div><dt>승률</dt><dd>${s.n?Math.round(s.win/s.n*100)+'%':'—'}</dd></div>
+      <div><dt>매매 수</dt><dd>${s.n}건 (${s.win}승 ${s.n-s.win}패)</dd></div>
     </dl>
   </div>`;
+}
+function posDetail(e){
+  if(e.kind!=='pnl' || !(e.side || e.lev || e.entry)) return '';
+  const parts=[];
+  if(e.side) parts.push(`<b class="${e.side==='short'?'neg':'pos'}">${e.side==='short'?'숏':'롱'}</b>`);
+  if(e.lev) parts.push(esc(e.lev)+'x');
+  if(e.margin) parts.push(esc(e.margin));
+  if(e.entry || e.exit) parts.push(`${esc(e.entry||'?')} → ${esc(e.exit||'?')}`);
+  if(e.pct!=null && e.pct!=='') parts.push(pctTxt(num(e.pct)));
+  return parts.join(' · ');
 }
 function kindLabel(e){
   if(e.kind==='dep') return '입금';
@@ -370,9 +408,10 @@ function renderInvest(){
   $('#inv-cards').innerHTML=cards || '<div class="card hint">설정에서 시장을 하나 이상 켜 주세요.</div>';
 
   // 일별 손익
+  const vc=viewCcy(ids);
   const byDate={};
   for(const e of S.invest){
-    if(e.kind==='pnl' && ids.includes(e.market) && e.date>=start) byDate[e.date]=(byDate[e.date]||0)+num(e.amount);
+    if(e.kind==='pnl' && ids.includes(e.market) && e.date>=start) byDate[e.date]=(byDate[e.date]||0)+amtIn(e,vc);
   }
   const dDates=Object.keys(byDate).sort(), dVals=dDates.map(d=>byDate[d]);
   $('#e-daily').hidden=dDates.length>0;
@@ -380,7 +419,7 @@ function renderInvest(){
     data:{labels:dDates, datasets:[{label:'손익', data:dVals,
       backgroundColor:dVals.map(v=>v>=0?css('--profit'):css('--loss')),
       borderRadius:4, borderSkipped:'start', maxBarThickness:18}]},
-    options:baseOptions({dateLabels:true})});
+    options:baseOptions({dateLabels:true, ccy:vc})});
 
   // 누적 잔고 (처음부터 계산하고, 화면에는 선택 기간만)
   const all=S.invest.filter(e=>ids.includes(e.market) && e.date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
@@ -390,7 +429,7 @@ function renderInvest(){
   let i=0;
   for(const d of dates){
     while(i<all.length && all[i].date===d){
-      const e=all[i++], a=num(e.amount);
+      const e=all[i++], a=amtIn(e,vc);
       run[e.market]+= e.kind==='wd' ? -a : a;
     }
     ids.forEach(id=>series[id].push(run[id]));
@@ -403,7 +442,7 @@ function renderInvest(){
       label:mkt(id).name, data:keep.map(k=>series[id][k]),
       borderColor:css(mkt(id).color), backgroundColor:css(mkt(id).color),
       borderWidth:2, pointRadius:keep.length<2?4:0, pointHoverRadius:5, tension:0}))},
-    options:baseOptions({legend:used.length>=2, dateLabels:true})});
+    options:baseOptions({legend:used.length>=2, dateLabels:true, ccy:vc})});
 
   // 월별 요약
   const months={};
@@ -425,8 +464,10 @@ function renderInvest(){
     for(const m of mKeys){
       h+=`<tr><td>${m.replace('-','.')}</td>`;
       let tot=0;
-      cols.forEach(id=>{const c=months[m][id]; if(!c){h+='<td>—</td><td>—</td>'; return;} tot+=c.pnl; h+=`<td>${signed(c.pnl)}</td><td>${c.wd?won(c.wd):'—'}</td>`;});
-      if(cols.length>1) h+=`<td>${signed(tot)}</td>`;
+      cols.forEach(id=>{const c=months[m][id]; if(!c){h+='<td>—</td><td>—</td>'; return;}
+        const cc=ccyOf(id); tot+=amtIn({market:id, amount:c.pnl}, vc);
+        h+=`<td>${signed(c.pnl,cc)}</td><td>${c.wd?money(c.wd,cc):'—'}</td>`;});
+      if(cols.length>1) h+=`<td>${signed(tot,vc)}</td>`;
       h+='</tr>';
     }
     $('#inv-monthly').innerHTML=h+'</tbody></table>';
@@ -436,12 +477,12 @@ function renderInvest(){
   const rows=S.invest.filter(e=>ids.includes(e.market) && e.date>=start)
     .sort((a,b)=>(b.date||'').localeCompare(a.date||'') || num(b.createdAt)-num(a.createdAt));
   $('#inv-list-hint').textContent=`${label} · ${rows.length}건${rows.length>200?' (최근 200건만 표시)':''}`;
-  $('#inv-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>시장</th><th>구분</th><th>금액</th><th>종목</th><th>메모</th><th></th></tr></thead><tbody>'+
+  $('#inv-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>시장</th><th>구분</th><th>금액</th><th>종목</th><th>포지션</th><th>메모</th><th></th></tr></thead><tbody>'+
     rows.slice(0,200).map(e=>`<tr><td>${esc(e.date)}</td>
       <td class="l"><i class="dot" style="background:var(${mkt(e.market).color})"></i> ${esc(mkt(e.market).name)}</td>
       <td>${kindLabel(e)}</td>
-      <td>${e.kind==='pnl'?signed(num(e.amount)):won(num(e.amount))}</td>
-      <td class="l">${esc(e.name)}</td><td class="l">${esc(e.memo)}</td>
+      <td>${e.kind==='pnl'?signed(num(e.amount),ccyOf(e.market)):money(num(e.amount),ccyOf(e.market))}</td>
+      <td class="l">${esc(e.name)}</td><td class="l">${posDetail(e)}</td><td class="l">${esc(e.memo)}</td>
       <td><button class="del" data-del="invest:${esc(e.id)}" aria-label="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">기록이 없어요.</p>';
 
@@ -450,6 +491,14 @@ function renderInvest(){
   const order=[...visibleMarkets(), ...MARKETS.map(m=>m.id).filter(id=>!visibleMarkets().includes(id))];
   sel.innerHTML=order.map(id=>`<option value="${id}">${esc(mkt(id).name)}${visibleMarkets().includes(id)?'':' (숨김)'}</option>`).join('');
   sel.value=prev || (S.ui.market!=='all'?S.ui.market:(visibleMarkets()[0]||'dom'));
+  updateInvForm();
+}
+// 선물 손익을 넣을 때만 포지션 항목을 보여줌
+function updateInvForm(){
+  const f=$('#inv-form'), m=f.market.value, k=f.kind.value, usdt=ccyOf(m)==='USDT';
+  $('#fut-fields').hidden=!(m==='fut' && (k==='gain'||k==='loss'));
+  $('#inv-amt-label').textContent=usdt?'금액 (USDT)':'금액 (원)';
+  f.amount.step=usdt?'0.01':'1';
 }
 
 /* ---------- 가계부 ---------- */
@@ -510,6 +559,7 @@ function renderSettings(){
     <i class="dot" style="background:var(${m.color})"></i>${esc(m.name)}</label>`).join('');
   if(document.activeElement!==$('#set-exp')) $('#set-exp').value=S.settings.expCats.join(', ');
   if(document.activeElement!==$('#set-inc')) $('#set-inc').value=S.settings.incCats.join(', ');
+  if(document.activeElement!==$('#set-rate')) $('#set-rate').value=usdtRate();
 }
 
 /* ---------- 기존 데이터 가져오기 ---------- */
@@ -531,6 +581,20 @@ async function importV1(json){
   if(!inv.length && !tx.length) throw new Error('가져올 매매일지나 가계부 기록이 파일에 없어요.');
   if(S.invest.some(e=>e.src==='v1') || S.tx.some(t=>t.src==='v1')){
     if(!confirm('이미 기존 데이터를 가져온 적이 있어요. 한 번 더 가져오면 기록이 두 번 들어가요. 계속할까요?')) return null;
+  }
+  await store.addMany('invest', inv);
+  await store.addMany('tx', tx);
+  return {inv:inv.length, tx:tx.length, v1:true};
+}
+// 기록 파일 가져오기 (이 대시보드의 내보내기 파일, 또는 같은 형식으로 만든 파일)
+async function importRecords(json){
+  const now=Date.now(), src=String(json.source||'');
+  const fix=(arr,ok)=>(arr||[]).filter(ok).map(({id,...r},k)=>({...r, ...(src?{src}:{}), createdAt:num(r.createdAt)||now+k}));
+  const inv=fix(json.invest, e=>e && e.date && e.market && e.kind);
+  const tx=fix(json.tx, t=>t && t.date);
+  if(!inv.length && !tx.length) throw new Error('가져올 기록이 파일에 없어요.');
+  if(src && (S.invest.some(e=>e.src===src) || S.tx.some(t=>t.src===src))){
+    if(!confirm('이 파일은 이미 가져온 적이 있어요. 한 번 더 가져오면 기록이 두 번 들어가요. 계속할까요?')) return null;
   }
   await store.addMany('invest', inv);
   await store.addMany('tx', tx);
@@ -589,9 +653,14 @@ function demoStore(){
     const day=k=>{const d=new Date(); d.setDate(d.getDate()-k); return ymd(d);};
     S.invest.push({id:id(),date:day(250),market:'dom',kind:'dep',amount:1000000,memo:'예시'});
     for(let k=248;k>60;k-=2) S.invest.push({id:id(),date:day(k),market:'dom',kind:'pnl',amount:Math.round((rnd()-0.52)*40000),name:'예시 종목'});
-    S.invest.push({id:id(),date:day(80),market:'fut',kind:'dep',amount:3000000,memo:'예시'});
-    for(let k=78;k>=0;k--) if(rnd()>0.3) S.invest.push({id:id(),date:day(k),market:'fut',kind:'pnl',amount:Math.round((rnd()-0.45)*120000),name:'예시 선물'});
-    S.invest.push({id:id(),date:day(25),market:'fut',kind:'wd',amount:500000,memo:'예시 인출'});
+    S.invest.push({id:id(),date:day(80),market:'fut',kind:'dep',amount:2000,memo:'예시'});
+    for(let k=78;k>=0;k--) if(rnd()>0.3){
+      const e=30+rnd()*15, up=rnd()>0.45, side=rnd()>0.8?'short':'long';
+      const x=+(e*(1+(up===(side==='long')?1:-1)*rnd()*0.04)).toFixed(2);
+      S.invest.push({id:id(),date:day(k),market:'fut',kind:'pnl',amount:Math.round((up?1:-1)*rnd()*8000)/100,name:'예시USDT',
+        side, lev:1+Math.floor(rnd()*3), margin:'격리', entry:+e.toFixed(2), exit:x});
+    }
+    S.invest.push({id:id(),date:day(25),market:'fut',kind:'wd',amount:300,memo:'예시 인출'});
     for(let k=0;k<12;k++){
       const mm=shiftMonth(ym(new Date()),-k);
       S.tx.push({id:id(),date:mm+'-10',type:'수입',cat:'급여',amount:2800000,title:'예시 월급'});
@@ -627,6 +696,8 @@ function bindEvents(){
   $('#m-prev').addEventListener('click',()=>{S.ui.month=shiftMonth(S.ui.month,-1); render();});
   $('#m-next').addEventListener('click',()=>{S.ui.month=shiftMonth(S.ui.month,1); render();});
   $('#tx-type').addEventListener('change',fillTxCats);
+  $('#inv-market').addEventListener('change',updateInvForm);
+  $('#inv-form').kind.addEventListener('change',updateInvForm);
 
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-del]'); if(!b) return;
@@ -638,10 +709,15 @@ function bindEvents(){
     e.preventDefault();
     const f=new FormData(e.target), kind=f.get('kind'), a=Math.abs(num(f.get('amount')));
     if(!a){alert('금액을 입력해 주세요.'); return;}
-    store.add('invest',{date:f.get('date'), market:f.get('market'),
+    const rec={date:f.get('date'), market:f.get('market'), ccy:ccyOf(f.get('market')),
       kind:(kind==='gain'||kind==='loss')?'pnl':kind, amount:kind==='loss'?-a:a,
-      name:String(f.get('name')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()}).catch(bad);
-    e.target.amount.value=''; e.target.name.value=''; e.target.memo.value='';
+      name:String(f.get('name')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()};
+    if(!$('#fut-fields').hidden){
+      rec.side=f.get('side'); rec.lev=num(f.get('lev'))||1; rec.margin=f.get('margin');
+      for(const k of ['entry','exit','size','pct']) if(String(f.get(k)||'').trim()!=='') rec[k]=num(f.get(k));
+    }
+    store.add('invest',rec).catch(bad);
+    for(const k of ['amount','name','memo','entry','exit','size','pct']) e.target[k].value='';
   });
   $('#tx-form').addEventListener('submit',e=>{
     e.preventDefault();
@@ -665,12 +741,18 @@ function bindEvents(){
     if(!exp.length || !inc.length){alert('카테고리를 하나 이상 적어 주세요.'); return;}
     store.saveSettings({...S.settings, expCats:exp, incCats:inc}).then(()=>alert('저장했어요.')).catch(bad);
   });
+  $('#rate-save').addEventListener('click',()=>{
+    const r=num($('#set-rate').value);
+    if(r<=0){alert('환율을 숫자로 적어 주세요.'); return;}
+    store.saveSettings({...S.settings, usdtKrw:r}).then(()=>alert('저장했어요.')).catch(bad);
+  });
   $('#import-file').addEventListener('change',async e=>{
     const file=e.target.files[0]; if(!file) return;
     const msg=$('#import-msg'); msg.textContent='가져오는 중…';
     try{
-      const r=await importV1(JSON.parse(await file.text()));
-      msg.textContent=r ? `완료: 투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건을 가져왔어요. 초기 자본이 맞는지 투자 탭에서 확인해 주세요.` : '취소했어요.';
+      const json=JSON.parse(await file.text());
+      const r=Array.isArray(json.invest)||Array.isArray(json.tx) ? await importRecords(json) : await importV1(json);
+      msg.textContent=r ? `완료: 투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건을 가져왔어요.${r.v1?' 초기 자본이 맞는지 투자 탭에서 확인해 주세요.':''}` : '취소했어요.';
     }catch(err){ msg.textContent='가져오지 못했어요: '+err.message; }
     e.target.value='';
   });
