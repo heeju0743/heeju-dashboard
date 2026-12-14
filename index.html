@@ -8,27 +8,29 @@
 <style>
 :root{
   color-scheme:light;
-  --bg:#f9f9f9;--surface:#ffffff;--ink:#191919;--ink2:#666666;
-  --grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
+  --bg:#f3efe7;--bg2:#e9e2d5;--surface:#fcfbf8;--ink:#2e2a25;--ink2:#6f685e;
+  --grid:#e8e2d7;--axis:#c8c0b2;--border:rgba(70,55,35,.12);
   --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;
   --profit:#ec4647;--loss:#257de0;
   --profit-text:#c62828;--loss-text:#1b64be;
-  --accent:#257de0;--wash:rgba(37,125,224,.08);--danger:#dc3c3d;
+  --accent:#4e6e7c;--wash:rgba(78,110,124,.10);--danger:#dc3c3d;
+  --shadow:0 1px 2px rgba(70,55,35,.05),0 4px 14px rgba(70,55,35,.05);--on-accent:#fff;
 }
 @media (prefers-color-scheme:dark){
   :root{
     color-scheme:dark;
-    --bg:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
-    --grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10);
+    --bg:#1b1916;--bg2:#24211d;--surface:#25221e;--ink:#ece6dc;--ink2:#a39b8e;
+    --grid:#38342e;--axis:#524c43;--border:rgba(255,245,230,.10);
     --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;
     --profit:#eb6263;--loss:#338ced;
     --profit-text:#ff8a8a;--loss-text:#6aabf1;
-    --accent:#338ced;--wash:rgba(51,140,237,.14);
+    --accent:#8fb2c0;--wash:rgba(143,178,192,.14);
+    --shadow:none;--on-accent:#15191b;
   }
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+body{margin:0;min-height:100vh;background:var(--bg) linear-gradient(180deg,var(--bg2) 0,var(--bg) 360px) no-repeat;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 .wrap{max-width:1100px;margin:0 auto;padding:16px}
 header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -37,7 +39,7 @@ header.top h1{font-size:18px;margin:0;flex:1}
 nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px}
 nav.tabs button{background:none;border:0;padding:10px 14px;cursor:pointer;color:var(--ink2);border-bottom:2px solid transparent;margin-bottom:-1px}
 nav.tabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:var(--shadow)}
 .grid{display:grid;gap:12px}
 .cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:12px}
 .two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
@@ -69,7 +71,7 @@ td.l{text-align:left;white-space:normal}
 form.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
 form.entry label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)}
 form.entry label.wide{grid-column:span 2}
-.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--border);font-weight:500}
 .month-nav{display:flex;align-items:center;gap:8px}
 .month-nav strong{min-width:110px;text-align:center}
