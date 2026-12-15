@@ -380,10 +380,26 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
       </form>
     </section>
     <section class="card">
-      <h2>테마주 목록</h2>
-      <p class="hint">테마를 고르면 세부 테마별 종목이 나와요. 상한가 횟수는 기존 대시보드에 적어 둔 값이에요.</p>
+      <div class="filters" style="justify-content:space-between;margin-bottom:4px">
+        <h2 style="margin:0">테마주 목록</h2>
+        <button class="btn ghost" type="button" id="th-add">+ 테마 추가</button>
+      </div>
+      <p class="hint">테마를 고르면 세부 테마(소분류)별 종목이 나와요. ✎ 고치기 · ✕ 삭제. 여기 넣은 테마는 시장 기록 종목의 테마를 자동으로 붙일 때 먼저 쓰여요.</p>
       <div class="chips" id="theme-chips" style="margin-bottom:10px"></div>
+      <div id="theme-head"></div>
       <div id="theme-list"></div>
+      <div id="th-stock-box" hidden>
+        <h3 id="th-stock-title">종목 추가</h3>
+        <form class="entry" id="th-stock-form">
+          <label>세부 테마<select name="sub" id="th-sub-sel"></select></label>
+          <label>종목명<input name="n" required></label>
+          <label>종목코드<input name="c" placeholder="예: 005930" inputmode="numeric" maxlength="6"></label>
+          <label>상한가 횟수<input type="number" name="uh" min="0" step="1"></label>
+          <label>등급<input name="fi" placeholder="예: A"></label>
+          <button class="btn" type="submit">추가</button>
+          <button class="btn ghost" type="button" data-cancel hidden>취소</button>
+        </form>
+      </div>
     </section>
   </div>
 
@@ -865,11 +881,36 @@ function renderMarket(){
   if(!th.some(t=>t.name===S.ui.theme)) S.ui.theme=th[0]?th[0].name:'';
   $('#theme-chips').innerHTML=th.map(t=>`<button class="chip ${t.name===S.ui.theme?'on':''}" data-theme="${esc(t.name)}">${esc(t.name)}</button>`).join('');
   const sel=th.find(t=>t.name===S.ui.theme);
-  $('#theme-list').innerHTML=!sel ? '<p class="hint">테마주 목록이 없어요. 설정에서 기존 대시보드 데이터를 가져오면 들어와요.</p>' :
-    (sel.subs||[]).map(sub=>`<h3>${esc(sub.name)} (${(sub.stocks||[]).length})</h3><div class="tbl-wrap"><table><thead><tr><th>종목</th><th>코드</th><th>상한가 횟수</th><th>등급</th></tr></thead><tbody>`+
-      (sub.stocks||[]).slice().sort((a,b)=>num(b.uh)-num(a.uh)).map(s=>`<tr><td>${esc(s.n)}</td><td>${esc(s.c)}</td><td>${num(s.uh)}</td><td>${esc(s.fi)}</td></tr>`).join('')+
-      '</tbody></table></div>').join('');
+  $('#th-stock-box').hidden=!sel;
+  $('#theme-head').innerHTML=!sel ? '' :
+    `<div class="filters" style="margin-bottom:4px"><strong style="font-size:16px">${esc(sel.name)}</strong>
+      <button class="edit" type="button" data-thren aria-label="테마 이름 바꾸기" title="테마 이름 바꾸기">✎</button>
+      <button class="del" type="button" data-thdel aria-label="테마 삭제" title="테마 삭제">✕</button>
+      <button class="btn ghost" type="button" data-subadd style="margin-left:auto">+ 세부 테마 추가</button></div>`;
+  $('#theme-list').innerHTML=!sel ? '<p class="hint">테마주 목록이 없어요. "+ 테마 추가"로 만들거나, 설정에서 기존 대시보드 데이터를 가져오세요.</p>' :
+    ((sel.subs||[]).length ? '' : '<p class="hint">세부 테마가 없어요. "+ 세부 테마 추가"를 누르거나, 아래에서 종목을 넣으면 "기본" 세부 테마가 만들어져요.</p>')+
+    (sel.subs||[]).map((sub,i)=>`<h3 style="display:flex;align-items:center;gap:2px">${esc(sub.name)} (${(sub.stocks||[]).length})
+      <button class="edit" type="button" data-subren="${i}" aria-label="세부 테마 이름 바꾸기" title="이름 바꾸기">✎</button>
+      <button class="del" type="button" data-subdel="${i}" aria-label="세부 테마 삭제" title="삭제">✕</button></h3>`+
+      ((sub.stocks||[]).length ? `<div class="tbl-wrap"><table><thead><tr><th>종목</th><th>코드</th><th>상한가 횟수</th><th>등급</th><th></th></tr></thead><tbody>`+
+      (sub.stocks||[]).map((s,j)=>[s,j]).sort((a,b)=>num(b[0].uh)-num(a[0].uh)).map(([s,j])=>`<tr><td>${esc(s.n)}</td><td>${esc(s.c)}</td><td>${num(s.uh)}</td><td>${esc(s.fi)}</td>
+        <td class="row-btns"><button class="edit" type="button" data-stedit="${i}|${j}" aria-label="고치기" title="고치기">✎</button><button class="del" type="button" data-stdel="${i}|${j}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+
+      '</tbody></table></div>' : '<p class="hint">종목이 없어요.</p>')).join('');
+  // 종목 추가 폼의 세부 테마 목록 (고치는 중이면 고르던 값 유지)
+  const ss=$('#th-sub-sel'), keep=ss.value;
+  ss.innerHTML=sel && (sel.subs||[]).length ? sel.subs.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('') : '<option value="new">기본 (새로 만듦)</option>';
+  if([...ss.options].some(o=>o.value===keep)) ss.value=keep;
 }
+/* 테마주 목록 고치기: 모두 meta/themes 한 문서에 저장 */
+function themesCopy(){ return JSON.parse(JSON.stringify(Array.isArray(S.themes)?S.themes:[])); }
+function curThemeIdx(list){ return list.findIndex(t=>t.name===S.ui.theme); }
+function askName(title, cur, taken){
+  const v=(prompt(title, cur||'')||'').trim();
+  if(!v || v===cur) return '';
+  if(taken.includes(v)){ alert('같은 이름이 이미 있어요.'); return ''; }
+  return v;
+}
+function resetThemeStockForm(){ const f=$('#th-stock-form'); setEditMode(f,null); const s=f.sub.value; f.reset(); f.sub.value=s; }
 
 /* ---------- 가계부 ---------- */
 function shiftMonth(m, k){const [y,mo]=m.split('-').map(Number); return ym(new Date(y, mo-1+k, 1));}
@@ -1539,7 +1580,83 @@ function bindEvents(){
   const stepDay=k=>{const ds=mkDays().map(d=>d.date), i=ds.indexOf(S.ui.mkDay)+k; if(i>=0 && i<ds.length){S.ui.mkDay=ds[i]; render();}};
   $('#d-prev').addEventListener('click',()=>stepDay(-1));
   $('#d-next').addEventListener('click',()=>stepDay(1));
-  $('#theme-chips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]'); if(b){S.ui.theme=b.dataset.theme; render();}});
+  $('#theme-chips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]'); if(b){ resetThemeStockForm(); S.ui.theme=b.dataset.theme; render();}});
+  $('#th-add').addEventListener('click',()=>{
+    const list=themesCopy(), name=askName('새 테마 이름', '', list.map(t=>t.name)); if(!name) return;
+    list.push({name, subs:[]}); S.ui.theme=name; store.saveThemes(list).catch(bad);
+  });
+  const themeClick=e=>{
+    const list=themesCopy(), ti=curThemeIdx(list); if(ti<0) return;
+    const t=list[ti]; t.subs=t.subs||[];
+    const save=()=>store.saveThemes(list).catch(bad);
+    if(e.target.closest('[data-thren]')){
+      const name=askName('테마 이름', t.name, list.map(x=>x.name)); if(!name) return;
+      t.name=name; S.ui.theme=name; save(); return;
+    }
+    if(e.target.closest('[data-thdel]')){
+      const n=t.subs.reduce((a,s)=>a+(s.stocks||[]).length,0);
+      if(!confirm(`"${t.name}" 테마를 삭제할까요?\n세부 테마 ${t.subs.length}개, 종목 ${n}개가 함께 지워지고 되돌릴 수 없어요.`)) return;
+      list.splice(ti,1); S.ui.theme=''; resetThemeStockForm(); save(); return;
+    }
+    if(e.target.closest('[data-subadd]')){
+      const name=askName('새 세부 테마 이름', '', t.subs.map(s=>s.name)); if(!name) return;
+      t.subs.push({name, stocks:[]}); save(); return;
+    }
+    const sr=e.target.closest('[data-subren]');
+    if(sr){
+      const s=t.subs[Number(sr.dataset.subren)]; if(!s) return;
+      const name=askName('세부 테마 이름', s.name, t.subs.map(x=>x.name)); if(!name) return;
+      s.name=name; save(); return;
+    }
+    const sd=e.target.closest('[data-subdel]');
+    if(sd){
+      const i=Number(sd.dataset.subdel), s=t.subs[i]; if(!s) return;
+      if(!confirm(`"${s.name}" 세부 테마를 삭제할까요?\n종목 ${(s.stocks||[]).length}개가 함께 지워지고 되돌릴 수 없어요.`)) return;
+      t.subs.splice(i,1); resetThemeStockForm(); save(); return;
+    }
+    const se=e.target.closest('[data-stedit]');
+    if(se){
+      const [i,j]=se.dataset.stedit.split('|').map(Number), s=((t.subs[i]||{}).stocks||[])[j]; if(!s) return;
+      const f=$('#th-stock-form');
+      f.sub.value=String(i); f.n.value=s.n||''; f.c.value=s.c||''; f.uh.value=s.uh==null?'':s.uh; f.fi.value=s.fi||'';
+      setEditMode(f, `${t.name}|${i}|${j}`); return;
+    }
+    const sdl=e.target.closest('[data-stdel]');
+    if(sdl){
+      const [i,j]=sdl.dataset.stdel.split('|').map(Number), s=((t.subs[i]||{}).stocks||[])[j]; if(!s) return;
+      if(!confirm(`"${s.n}" 종목을 "${t.subs[i].name}"에서 삭제할까요?`)) return;
+      const f=$('#th-stock-form'); if(f.dataset.editId===`${t.name}|${i}|${j}`) resetThemeStockForm();
+      t.subs[i].stocks.splice(j,1); save();
+    }
+  };
+  $('#theme-head').addEventListener('click',themeClick);
+  $('#theme-list').addEventListener('click',themeClick);
+  $('#th-stock-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=e.target, list=themesCopy(), ti=curThemeIdx(list); if(ti<0) return;
+    const t=list[ti]; t.subs=t.subs||[];
+    const rec={n:f.n.value.trim(), c:f.c.value.trim()};
+    if(!rec.n){ alert('종목명을 적어 주세요.'); return; }
+    if(rec.c && !/^[0-9A-Z]{6}$/i.test(rec.c)){ alert('종목코드는 6자리로 적어 주세요. 모르면 비워도 돼요.'); return; }
+    if(f.uh.value!=='') rec.uh=Math.max(0,Math.round(num(f.uh.value)));
+    if(f.fi.value.trim()) rec.fi=f.fi.value.trim();
+    let si=f.sub.value==='new' ? -1 : Number(f.sub.value);
+    if(si<0 || !t.subs[si]){ t.subs.push({name:'기본', stocks:[]}); si=t.subs.length-1; }
+    const dest=t.subs[si]; dest.stocks=dest.stocks||[];
+    const ed=f.dataset.editId;
+    if(ed){
+      const [tn,oi,oj]=ed.split('|'); if(tn!==t.name){ resetThemeStockForm(); return; }
+      const src=(t.subs[Number(oi)]||{}).stocks||[], old=src[Number(oj)];
+      if(!old){ alert('고치던 종목을 찾지 못했어요. 다시 골라 주세요.'); resetThemeStockForm(); return; }
+      const merged={...old, ...rec}; if(f.uh.value==='') delete merged.uh; if(!rec.fi) delete merged.fi; if(!rec.c) delete merged.c;
+      if(Number(oi)===si) src[Number(oj)]=merged;
+      else { if(dest.stocks.some(s=>s.n===rec.n)){ alert(`"${dest.name}"에 같은 종목이 이미 있어요.`); return; } src.splice(Number(oj),1); dest.stocks.push(merged); }
+    } else {
+      if(dest.stocks.some(s=>s.n===rec.n)){ alert(`"${dest.name}"에 같은 종목이 이미 있어요.`); return; }
+      dest.stocks.push(rec);
+    }
+    store.saveThemes(list).then(()=>{ resetThemeStockForm(); f.sub.value=String(si); }).catch(bad);
+  });
   $('#mk-form').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target), date=String(f.get('date')), m={}, full=!!e.target.dataset.full;
@@ -1619,6 +1736,7 @@ function bindEvents(){
     if(cb){
       const f=cb.closest('form'); setEditMode(f,null);
       if(f.id==='fut-form'){ f.reset(); return; }
+      if(f.id==='th-stock-form'){ resetThemeStockForm(); return; }
       clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','size','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
       if(f.id==='tx-form') fillTxCats();
       return;
