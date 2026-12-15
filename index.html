@@ -194,6 +194,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
         <option value="all">전체 기간</option>
       </select>
     </div>
+    <p class="hint" id="mk-auto"></p>
     <div class="grid cards" id="mk-cards"></div>
     <div class="grid two">
       <section class="card">
@@ -267,7 +268,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
           <option value="20%이상">20% 이상</option>
         </select></label>
         <label>종목<input name="name" required></label>
-        <label>테마<input name="theme" placeholder="예: 반도체"></label>
+        <label>테마<input name="theme" placeholder="비우면 자동으로 채워요"></label>
         <label>등락률<input name="change" placeholder="예: 29.9%"></label>
         <label>가격<input name="price" inputmode="decimal"></label>
         <label>거래대금<input name="vol" inputmode="decimal"></label>
@@ -378,7 +379,7 @@ const DEFAULT_SETTINGS = {
 const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','all':'전체 기간'};
 
 const S = {
-  invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), loaded:{},
   ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:''},
 };
 let store = null;
@@ -664,6 +665,7 @@ function dayHtml(d){
 function renderMarket(){
   const start=periodStart(S.ui.mkPeriod), label=PERIOD_LABEL[S.ui.mkPeriod];
   $('#mk-period').value=S.ui.mkPeriod;
+  $('#mk-auto').innerHTML=autoHint(); $('#mk-auto').hidden=!AUTO.status;
   const all=mkDays(), days=all.filter(d=>d.date>=start);
   const isUh=s=>s.type!=='20%이상';
   const uhTot=days.reduce((n,d)=>n+(d.uh||[]).filter(isUh).length,0), upTot=days.reduce((n,d)=>n+(d.uh||[]).filter(s=>!isUh(s)).length,0);
@@ -890,8 +892,8 @@ async function firebaseStore(){
         if(s.exists()) S.settings={...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...s.data()};
         onData();
       }, onErr));
-      unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
-      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; onData();}, onErr));
+      unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); if(!s.metadata.fromCache) S.loaded.market=true; onData();}, onErr));
+      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
     },
     add:(name,obj)=>F.addDoc(col(name),obj),
     remove:(name,id)=>F.deleteDoc(F.doc(db,'users',uid,name,id)),
@@ -963,7 +965,7 @@ function demoStore(){
   return {
     login(){}, logout(){location.href=location.pathname;},
     onUser(c){c({email:'데모 모드'});},
-    subscribe(onData){cb=onData; seed(); onData();},
+    subscribe(onData){cb=onData; seed(); S.loaded.market=S.loaded.themes=true; onData();},
     add(n,o){S[n].push({id:id(),...o}); cb(); return Promise.resolve();},
     remove(n,i){S[n]=S[n].filter(x=>x.id!==i); cb(); return Promise.resolve();},
     saveSettings(o){S.settings=o; cb(); return Promise.resolve();},
@@ -983,6 +985,78 @@ function render(){
   else if(S.ui.tab==='market') renderMarket();
   else if(S.ui.tab==='budget') renderBudget();
   else renderSettings();
+}
+
+/* ---------- 시장 기록 자동 업데이트 ---------- */
+// GitHub Actions가 평일 장 마감 후 data/market-auto.json 을 만들어 두면, 열 때 비어 있는 칸만 채움
+const AUTO={done:false, status:'', updated:'', latest:'', filled:0, naver:null,
+  base: location.hostname.endsWith('github.io') ? 'https://raw.githubusercontent.com/heeju0743/heeju-dashboard/main/data/' : 'data/'};
+async function fetchAuto(name){
+  const r=await fetch(AUTO.base+name+'?t='+Date.now(), {cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+// 내 테마주 목록(종목코드·이름 → 테마)
+function myThemeMap(){
+  const byCode={}, byName={};
+  for(const t of (Array.isArray(S.themes)?S.themes:[])) for(const s of t.subs||[]) for(const x of s.stocks||[]){
+    if(x.c && !byCode[x.c]) byCode[x.c]=t.name;
+    if(x.n && !byName[x.n]) byName[x.n]=t.name;
+  }
+  return {byCode, byName};
+}
+async function autoSync(){
+  if(AUTO.done) return; AUTO.done=true;
+  let a;
+  try{ a=await fetchAuto('market-auto.json'); }
+  catch(e){ AUTO.status='err'; AUTO.msg=e.message; render(); return; }
+  AUTO.updated=a.updated||''; AUTO.latest=a.latest||''; AUTO.warn=(a.warn||[]).length;
+  const mine=myThemeMap(), list=[];
+  const themeOf=u=>mine.byCode[u.code]||mine.byName[u.name]||u.theme||'';
+  for(const [date,day] of Object.entries(a.days||{})){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const d=S.market.find(x=>x.date===date);
+    if(d && d.auto && d.auto.v===day.v) continue;          // 이미 반영한 버전
+    const o={date, auto:{v:day.v||''}}, em=(d&&d.market)||{}, m={};
+    for(const [k,v] of Object.entries(day.market||{})) if(v!=null && v!=='' && (em[k]==null || em[k]==='')) m[k]=v;
+    if(Object.keys(m).length) o.market=m;
+    const au=day.uh||[];
+    if(au.length){
+      const ex=(d&&d.uh)||[], names=new Set(ex.map(s=>s.name));
+      let changed=false;
+      const kept=ex.map(s=>{ if(s.theme) return s; const u=au.find(x=>x.name===s.name); if(!u) return s; const t=themeOf(u); if(!t) return s; changed=true; return {...s, theme:t}; });
+      const add=au.filter(u=>!names.has(u.name)).map(u=>({name:u.name, code:u.code, type:u.type, theme:themeOf(u), change:u.change, price:u.price, vol:u.vol, time:''}));
+      if(add.length || changed) o.uh=[...kept, ...add];
+    }
+    list.push([date,o]);
+  }
+  try{ if(list.length) await store.putMany('market', list); }
+  catch(e){ AUTO.status='err'; AUTO.msg=e.message; render(); return; }
+  AUTO.filled=list.filter(([,o])=>o.market||o.uh).length; AUTO.status='ok';
+  render();
+}
+function autoHint(){
+  if(AUTO.status==='err') return '⚠ 자동 업데이트 파일을 읽지 못했어요 ('+esc(AUTO.msg||'')+'). 직접 입력은 그대로 쓸 수 있어요.';
+  if(AUTO.status!=='ok') return '';
+  const old=AUTO.latest && (Date.now()-new Date(AUTO.latest+'T16:00:00+09:00'))/864e5>4;
+  return `자동 업데이트: ${esc(AUTO.latest)} 장 마감 기준 (지수 · 수급 · 상한가/20% 이상 · 네이버 테마)`+
+    (AUTO.filled?` · 이번에 ${AUTO.filled}일 채움`:'')+
+    (old?' · <b class="neg">⚠ 최근 며칠 새 데이터가 없어요</b>':'')+(AUTO.warn?' · 일부 항목은 가져오지 못했어요':'');
+}
+// 직접 입력한 종목에 테마가 비어 있으면: 내 테마 → 그날 많이 나온 네이버 테마 순서로 채움
+async function guessTheme(name, code, date){
+  const mine=myThemeMap();
+  if(mine.byCode[code]||mine.byName[name]) return mine.byCode[code]||mine.byName[name];
+  try{ AUTO.naver=AUTO.naver||await fetchAuto('naver-themes.json'); }catch(e){ return ''; }
+  const nv=AUTO.naver; let e=code&&nv.stocks[code];
+  if(!e) e=Object.values(nv.stocks).find(s=>s.n===name);
+  if(!e || !(e.t||[]).length) return '';
+  // 그날 겹치는 테마를 가장 크게, 없으면 최근 60일 동안 자주 나온 테마
+  const from=ymd(new Date(Date.now()-60*864e5)), cnt={};
+  for(const d of S.market) if(d.date>=from) for(const s of [...(d.stocks||[]), ...(d.uh||[])])
+    if(s.theme) cnt[s.theme]=(cnt[s.theme]||0)+(d.date===date?100:1);
+  const names=e.t.map(i=>nv.themes[i].name);
+  return names.slice().sort((x,y)=>(cnt[y]||0)-(cnt[x]||0))[0];
 }
 
 /* ---------- 기록 고치기 ---------- */
@@ -1082,12 +1156,13 @@ function bindEvents(){
     delete e.target.dataset.full; e.target.classList.remove('editing');
   });
   $('#mk-form').date.addEventListener('change',e=>{ const f=$('#mk-form'); if(f.dataset.full){ delete f.dataset.full; f.classList.remove('editing'); } });
-  $('#mk-stock-form').addEventListener('submit',e=>{
+  $('#mk-stock-form').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=new FormData(e.target), date=String(f.get('date')), kind=f.get('kind');
     const rec={name:String(f.get('name')).trim()};
     for(const k of ['theme','change','price','vol','time']){const v=String(f.get(k)||'').trim(); if(v) rec[k]=v;}
     if(rec.change && !rec.change.endsWith('%')) rec.change+='%';
+    if(!rec.theme){ const g=await guessTheme(rec.name, '', date); if(g) rec.theme=g; }
     const key=kind==='lead'?'stocks':'uh'; if(key==='uh') rec.type=kind;
     const ex=S.market.find(d=>d.date===date)||{};
     S.ui.mkDay=date;
@@ -1242,8 +1317,8 @@ async function main(){
     $('#login-view').hidden=true; $('#app').hidden=false;
     $('#who').textContent=u.email||'';
     showErr('');
-    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[];
-    store.subscribe(()=>render(), err=>{
+    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.loaded={}; AUTO.done=false;
+    store.subscribe(()=>{ render(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
     });
