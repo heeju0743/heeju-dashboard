@@ -132,15 +132,95 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
   <div id="banner-demo" class="banner demo" hidden>데모 모드예요. 보이는 숫자는 예시 데이터이고 저장되지 않아요.</div>
   <div id="banner-err" class="banner err" hidden></div>
   <nav class="tabs">
-    <button data-tab="invest" class="on">투자</button>
+    <button data-tab="home" class="on">홈</button>
+    <button data-tab="invest">투자</button>
+    <button data-tab="fut">선물 매매</button>
     <button data-tab="market">시장</button>
     <button data-tab="budget">가계부</button>
     <button data-tab="routine">루틴</button>
     <button data-tab="settings">설정</button>
   </nav>
 
+  <!-- 홈: 오늘의 습관 · 시간별 루틴 -->
+  <div id="tab-home">
+    <div class="grid cards" id="r-cards"></div>
+    <div class="grid two">
+      <section class="card">
+        <div class="filters" style="justify-content:space-between;margin-bottom:0">
+          <h2 style="margin:0">오늘의 습관</h2>
+          <button class="btn ghost" type="button" data-goto="routine">달력 · 통계 →</button>
+        </div>
+        <p class="hint" id="r-today-hint"></p>
+        <div class="habit-today" id="r-today"></div>
+        <form id="habit-add" style="display:flex;gap:6px;margin-top:12px">
+          <input name="name" placeholder="새 습관 이름" style="flex:1" required>
+          <button class="btn" type="submit">습관 추가</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2>시간별 루틴</h2>
+        <p class="hint">매일 반복하는 하루 계획이에요. 칸을 고치고 다른 곳을 누르면 저장돼요. 지금 시간은 강조돼요.</p>
+        <div id="r-times"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 선물 매매내역 -->
+  <div id="tab-fut" hidden>
+    <div class="filters">
+      <div class="month-nav">
+        <button class="btn ghost" id="f-prev" aria-label="이전 달">‹</button>
+        <strong id="f-month"></strong>
+        <button class="btn ghost" id="f-next" aria-label="다음 달">›</button>
+      </div>
+      <span class="hint" style="margin:0">청산 시각 기준으로 달마다 모아요</span>
+    </div>
+    <div class="grid cards" id="f-cards"></div>
+    <section class="card">
+      <h2>매매 추가</h2>
+      <form class="entry" id="fut-form">
+        <label>종목<input name="sym" placeholder="예: SOXLUSDT" required></label>
+        <label>포지션<select name="side"><option value="long">롱</option><option value="short">숏</option></select></label>
+        <label>레버리지 (배)<input type="number" name="lev" min="1" step="any" value="1"></label>
+        <label>마진<select name="margin"><option>격리</option><option>교차</option></select></label>
+        <label>진입가<input type="number" name="entry" step="any" inputmode="decimal"></label>
+        <label>청산가<input type="number" name="exit" step="any" inputmode="decimal"></label>
+        <label>실현 손익 (USDT)<input type="number" name="pnl" step="any" inputmode="decimal" placeholder="손실은 - 붙여서" required></label>
+        <label>실현 손익률 %<input type="number" name="pct" step="any" inputmode="decimal" placeholder="비우면 자동"></label>
+        <label>최대 보유 (USDT)<input type="number" name="held" step="any" inputmode="decimal"></label>
+        <label>청산 금액 (USDT)<input type="number" name="closed" step="any" inputmode="decimal"></label>
+        <label>진입 시각<input type="datetime-local" name="open" step="1"></label>
+        <label>청산 시각<input type="datetime-local" name="close" step="1" required></label>
+        <label class="wide">메모 (선택)<input name="memo" placeholder="진입 근거, 복기"></label>
+        <button class="btn" type="submit">추가</button>
+        <button class="btn ghost" type="button" data-cancel hidden>취소</button>
+      </form>
+      <p class="hint" style="margin:10px 0 0">OKX 포지션 기록(Position history) 순서대로 적어요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 돼요. 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
+    </section>
+    <section class="card">
+      <h2 id="f-list-title">이 달의 매매</h2>
+      <div class="tbl-wrap" id="f-list"></div>
+    </section>
+    <div class="grid two">
+      <section class="card">
+        <h2>월별 실현 손익</h2>
+        <p class="hint">최근 12개월 · 빨강은 수익, 파랑은 손실</p>
+        <div class="chart"><canvas id="c-fut-month"></canvas><div class="empty" id="e-fut-month" hidden>아직 매매 기록이 없어요</div></div>
+      </section>
+      <section class="card">
+        <h2>누적 실현 손익</h2>
+        <p class="hint">첫 매매부터 달마다 더한 금액</p>
+        <div class="chart"><canvas id="c-fut-cum"></canvas><div class="empty" id="e-fut-cum" hidden>아직 매매 기록이 없어요</div></div>
+      </section>
+    </div>
+    <section class="card">
+      <h2>달마다 누적 기록</h2>
+      <div class="tbl-wrap" id="f-months"></div>
+    </section>
+  </div>
+
   <!-- 투자 -->
-  <div id="tab-invest">
+  <div id="tab-invest" hidden>
     <div class="filters">
       <div id="mkt-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
       <select id="period" aria-label="기간">
@@ -345,25 +425,8 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
     </section>
   </div>
 
-  <!-- 루틴 · 습관 -->
+  <!-- 루틴 · 습관 (자세히) -->
   <div id="tab-routine" hidden>
-    <div class="grid cards" id="r-cards"></div>
-    <div class="grid two">
-      <section class="card">
-        <h2>오늘의 습관</h2>
-        <p class="hint" id="r-today-hint"></p>
-        <div class="habit-today" id="r-today"></div>
-        <form id="habit-add" style="display:flex;gap:6px;margin-top:12px">
-          <input name="name" placeholder="새 습관 이름" style="flex:1" required>
-          <button class="btn" type="submit">습관 추가</button>
-        </form>
-      </section>
-      <section class="card">
-        <h2>시간별 루틴</h2>
-        <p class="hint">매일 반복하는 하루 계획이에요. 칸을 고치고 다른 곳을 누르면 저장돼요. 지금 시간은 강조돼요.</p>
-        <div id="r-times"></div>
-      </section>
-    </div>
     <section class="card">
       <div class="filters" style="justify-content:space-between;margin-bottom:4px">
         <h2 style="margin:0">습관 체크</h2>
@@ -444,8 +507,8 @@ const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','al
 
 const S = {
   invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), loaded:{},
-  habits:[], habitlog:[], routine:{},
-  ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', hMonth:ym(new Date())},
+  habits:[], habitlog:[], routine:{}, futlog:[],
+  ui:{tab:'home', fMonth:ym(new Date()), market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', hMonth:ym(new Date())},
 };
 let store = null;
 
@@ -959,6 +1022,7 @@ async function firebaseStore(){
       }, onErr));
       unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); if(!s.metadata.fromCache) S.loaded.market=true; onData();}, onErr));
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
+      unsubs.push(F.onSnapshot(col('futlog'), s=>{S.futlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
       unsubs.push(F.onSnapshot(col('habitlog'), s=>{S.habitlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','habits'), s=>{S.habits=s.exists()?(s.data().list||[]):[]; onData();}, onErr));
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','routine'), s=>{S.routine=s.exists()?(s.data().times||{}):{}; onData();}, onErr));
@@ -1031,6 +1095,12 @@ function demoStore(){
       const done={}; S.habits.forEach((h,i)=>{ if((!h.since||day(k)>=h.since) && rnd()>0.15+i*0.08) done[h.id]=true; });
       S.habitlog.push({id:day(k), date:day(k), done});
     }
+    [[3,'SOXLUSDT','long',2,30.90,32.30,3.13,null,69.83,69.83,'11:10:18','22:11:44'],
+     [3,'SOXLUSDT','long',2,31.24,31.53,3.31,1.84,240.82,358.88,'23:27:41','23:59:35'],
+     [9,'BTCUSDT','short',3,98000,99100,-4.2,null,150,150,'21:05:00','23:40:10'],
+     [35,'NQUSDT','long',2,21500,21720,6.8,null,300,300,'22:30:00','23:55:00']].forEach(([k,sym,side,lev,entry,exit,pnl,pct,held,closed,o,c])=>{
+      S.futlog.push({id:id(), sym, side, lev, margin:'격리', entry, exit, pnl, pct, held, closed, open:day(k)+'T'+o, close:day(k)+'T'+c, memo:'예시'});
+    });
     S.routine={'07':'기상 · 스트레칭','08':'출근 준비','09':'장 시작 · 시장 체크','12':'점심','15':'장 마감 정리','21':'독서','23':'잠자리'};
   }
   function merge(n,i,o){
@@ -1057,9 +1127,11 @@ function demoStore(){
 
 /* ---------- 화면 ---------- */
 function render(){
-  for(const t of ['invest','market','budget','routine','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
+  for(const t of ['home','invest','fut','market','budget','routine','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.ui.tab));
-  if(S.ui.tab==='invest') renderInvest();
+  if(S.ui.tab==='home') renderHome();
+  else if(S.ui.tab==='fut') renderFut();
+  else if(S.ui.tab==='invest') renderInvest();
   else if(S.ui.tab==='market') renderMarket();
   else if(S.ui.tab==='budget') renderBudget();
   else if(S.ui.tab==='routine') renderRoutine();
@@ -1093,6 +1165,11 @@ function streakOf(hm,id,today){
   return n;
 }
 function renderRoutine(){
+  const hm=habitMap(), st=habitStarts(hm), today=ymd(new Date());
+  renderHabitGrid(hm, st, today);
+  renderHabitStats(hm, st, today);
+}
+function renderHome(){
   const hm=habitMap(), st=habitStarts(hm), today=ymd(new Date()), mo=ym(new Date());
   const doneToday=S.habits.filter(h=>isDone(hm,today,h.id)).length, total=S.habits.length;
   const mr=rateFor(mo+'-01', today, hm, st);
@@ -1123,8 +1200,86 @@ function renderRoutine(){
   const nowH=pad(new Date().getHours());
   box.querySelectorAll('.rt-row').forEach(r=>r.classList.toggle('now', r.dataset.h===nowH));
   box.querySelectorAll('input[data-rt]').forEach(i=>{ if(document.activeElement!==i) i.value=S.routine[i.dataset.rt]||''; });
-  renderHabitGrid(hm, st, today);
-  renderHabitStats(hm, st, today);
+}
+
+/* ---------- 선물 매매내역 (OKX 포지션 기록 형식, 청산 시각 기준 달마다 누적) ---------- */
+const FUT_FIELDS=['sym','side','lev','margin','entry','exit','pnl','pct','held','closed','open','close','memo'];
+function usdt(n){ return (Math.round(n*100)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function sgnUsdt(n){ const v=Math.round(n*100)/100; if(!v) return '0.00 USDT'; return `<span class="${v>0?'pos':'neg'}">${v>0?'+':'-'}${usdt(Math.abs(v))} USDT</span>`; }
+function futMonth(t){ return String(t.close||t.open||'').slice(0,7); }
+function futPct(t){   // 직접 적은 손익률, 없으면 (청산가-진입가)/진입가 × 레버리지
+  if(t.pct!=null && t.pct!=='') return num(t.pct);
+  const e=num(t.entry), x=num(t.exit), l=num(t.lev)||1;
+  if(!e || !x) return null;
+  return (x-e)/e*l*100*(t.side==='short'?-1:1);
+}
+function dt(s){ return s ? s.slice(5,10).replace('-','/')+' '+s.slice(11,16) : '—'; }
+function holdTxt(t){
+  if(!t.open || !t.close) return '';
+  const m=Math.round((new Date(t.close)-new Date(t.open))/60000); if(!(m>=0)) return '';
+  return m<60 ? m+'분' : m<1440 ? Math.floor(m/60)+'시간 '+(m%60)+'분' : Math.floor(m/1440)+'일 '+Math.floor(m%1440/60)+'시간';
+}
+function futStats(list){
+  const r={n:list.length, win:0, pnl:0, gain:0, loss:0};
+  for(const t of list){ const p=num(t.pnl); r.pnl+=p; if(p>0){r.win++; r.gain+=p;} else r.loss+=p; }
+  return r;
+}
+function renderFut(){
+  const m=S.ui.fMonth, [Y,M]=m.split('-').map(Number);
+  $('#f-month').textContent=`${Y}년 ${M}월`;
+  const all=S.futlog.filter(t=>futMonth(t)), list=all.filter(t=>futMonth(t)===m).sort((a,b)=>String(b.close).localeCompare(String(a.close)));
+  const ms=futStats(list), cum=futStats(all.filter(t=>futMonth(t)<=m)), tot=futStats(all);
+  const avgWin=ms.win?ms.gain/ms.win:0, avgLoss=(ms.n-ms.win)?ms.loss/(ms.n-ms.win):0;
+  $('#f-cards').innerHTML=`
+    <div class="card"><div class="stat-head">${M}월 실현 손익</div><div class="hero">${sgnUsdt(ms.pnl)}</div>
+      <div class="sub">${ms.n}번 매매 · ${ms.win}승 ${ms.n-ms.win}패</div>
+      <dl class="kv"><div><dt>승률</dt><dd>${ms.n?Math.round(ms.win/ms.n*100)+'%':'—'}</dd></div>
+      <div><dt>손익비</dt><dd>${avgWin&&avgLoss?(avgWin/Math.abs(avgLoss)).toFixed(2):'—'}</dd></div>
+      <div><dt>평균 수익</dt><dd>${avgWin?sgnUsdt(avgWin):'—'}</dd></div>
+      <div><dt>평균 손실</dt><dd>${avgLoss?sgnUsdt(avgLoss):'—'}</dd></div></dl></div>
+    <div class="card"><div class="stat-head">${M}월까지 누적</div><div class="hero">${sgnUsdt(cum.pnl)}</div>
+      <div class="sub">${cum.n}번 매매 · 승률 ${cum.n?Math.round(cum.win/cum.n*100)+'%':'—'}</div>
+      <dl class="kv"><div><dt>전체 기간 누적</dt><dd>${sgnUsdt(tot.pnl)}</dd></div>
+      <div><dt>전체 매매</dt><dd>${tot.n}번</dd></div></dl></div>`;
+  $('#f-list-title').textContent=`${M}월의 매매 (${list.length})`;
+  $('#f-list').innerHTML = list.length ? `<table><thead><tr><th>종목</th><th>포지션</th><th>진입가</th><th>청산가</th><th>실현 손익</th><th>손익률</th><th>최대 보유</th><th>청산 금액</th><th>진입</th><th>청산</th><th>보유</th><th>메모</th><th></th></tr></thead><tbody>`+
+    list.map(t=>{
+      const p=futPct(t);
+      return `<tr><td><b>${esc(t.sym)}</b></td>
+        <td><b class="${t.side==='short'?'neg':'pos'}">${t.side==='short'?'숏':'롱'}</b> ${esc(t.lev||1)}x · ${esc(t.margin||'격리')}</td>
+        <td>${t.entry!=null&&t.entry!==''?esc(t.entry):'—'}</td><td>${t.exit!=null&&t.exit!==''?esc(t.exit):'—'}</td>
+        <td>${sgnUsdt(num(t.pnl))}</td><td>${pctTxt(p)}${t.pct==null||t.pct===''?(p==null?'':' <span class="mini-tag" title="진입가 · 청산가 · 레버리지로 계산">계산</span>'):''}</td>
+        <td>${t.held?usdt(num(t.held)):'—'}</td><td>${t.closed?usdt(num(t.closed)):'—'}</td>
+        <td>${dt(t.open)}</td><td>${dt(t.close)}</td><td>${holdTxt(t)}</td>
+        <td class="l">${esc(t.memo||'')}</td>
+        <td class="row-btns"><button class="edit" data-edit="futlog:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="futlog:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`;
+    }).join('')+'</tbody></table>' : '<p class="hint">이 달에 기록한 매매가 없어요.</p>';
+  // 달마다 누적 표 · 차트
+  const first=all.map(futMonth).sort()[0], now=ym(new Date());
+  const months=[]; if(first){ for(let x=first; x<=now; x=shiftMonth(x,1)) months.push(x); }
+  let run=0; const rows=months.map(x=>{ const s=futStats(all.filter(t=>futMonth(t)===x)); run+=s.pnl; return {m:x, s, cum:run}; });
+  $('#f-months').innerHTML = rows.length ? `<table><thead><tr><th>달</th><th>매매</th><th>승률</th><th>실현 손익</th><th>누적 손익</th></tr></thead><tbody>`+
+    rows.slice().reverse().map(r=>`<tr${r.m===m?' style="background:var(--wash)"':''}><td>${r.m.slice(0,4)}년 ${Number(r.m.slice(5))}월</td><td>${r.s.n}번</td><td>${r.s.n?Math.round(r.s.win/r.s.n*100)+'%':'—'}</td><td>${sgnUsdt(r.s.pnl)}</td><td>${sgnUsdt(r.cum)}</td></tr>`).join('')+'</tbody></table>'
+    : '<p class="hint">매매를 추가하면 달마다 손익과 누적 손익이 여기에 쌓여요.</p>';
+  const last12=Array.from({length:12},(_,i)=>shiftMonth(m>now?m:now,i-11));
+  const byM=Object.fromEntries(rows.map(r=>[r.m,r]));
+  const mv=last12.map(x=>byM[x]?Math.round(byM[x].s.pnl*100)/100:0);
+  $('#e-fut-month').hidden=all.length>0; $('#e-fut-cum').hidden=all.length>0;
+  const lbl=function(v){ const l=this.getLabelForValue(v); return Number(l.slice(5))+'월'; };
+  const ttl=items=>{ const l=items[0].label; return l.slice(0,4)+'년 '+Number(l.slice(5))+'월'; };
+  const fmt=v=>(v>0?'+':v<0?'-':'')+usdt(Math.abs(v))+' USDT';
+  const o1=baseOptions({fmt}); o1.scales.x.ticks.callback=lbl; o1.plugins.tooltip.callbacks.title=ttl;
+  drawChart('c-fut-month',{type:'bar', data:{labels:last12, datasets:[{label:'실현 손익', data:mv,
+    backgroundColor:mv.map(v=>v>=0?css('--profit'):css('--loss')), borderRadius:4, borderSkipped:false, maxBarThickness:28}]}, options:o1});
+  const o2=baseOptions({fmt}); o2.scales.y.beginAtZero=true; o2.scales.x.ticks.callback=lbl; o2.plugins.tooltip.callbacks.title=ttl;
+  drawChart('c-fut-cum',{type:'line', data:{labels:months, datasets:[{label:'누적 손익', data:rows.map(r=>Math.round(r.cum*100)/100),
+    borderColor:css('--s1'), backgroundColor:css('--s1'), borderWidth:2, pointRadius:months.length>24?0:4, pointHoverRadius:6, tension:0}]}, options:o2});
+}
+function editFut(id){
+  const t=S.futlog.find(x=>x.id===id), f=$('#fut-form'); if(!t) return;
+  for(const k of FUT_FIELDS) if(f[k]) f[k].value=(t[k]==null?'':t[k]);
+  if(!t.side) f.side.value='long'; if(!t.margin) f.margin.value='격리'; if(!t.lev) f.lev.value=1;
+  setEditMode(f, id);
 }
 function renderHabitGrid(hm, st, today){
   const m=S.ui.hMonth, [Y,M]=m.split('-').map(Number), n=new Date(Y,M,0).getDate();
@@ -1425,10 +1580,13 @@ function bindEvents(){
 
   document.addEventListener('click',e=>{
     const eb=e.target.closest('[data-edit]');
-    if(eb){ const [col,id]=eb.dataset.edit.split(':'); col==='invest'?editInvest(id):editTx(id); return; }
+    if(eb){ const [col,id]=eb.dataset.edit.split(':'); col==='invest'?editInvest(id):col==='futlog'?editFut(id):editTx(id); return; }
+    const gb=e.target.closest('[data-goto]');
+    if(gb){ S.ui.tab=gb.dataset.goto; render(); scrollTo(0,0); return; }
     const cb=e.target.closest('[data-cancel]');
     if(cb){
       const f=cb.closest('form'); setEditMode(f,null);
+      if(f.id==='fut-form'){ f.reset(); return; }
       clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','size','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
       if(f.id==='tx-form') fillTxCats();
       return;
@@ -1436,11 +1594,34 @@ function bindEvents(){
     const b=e.target.closest('[data-del]'); if(!b) return;
     const [col,id]=b.dataset.del.split(':');
     if(confirm('이 기록을 삭제할까요?')){
-      const f=$(col==='invest'?'#inv-form':'#tx-form');
-      if(f.dataset.editId===id){ setEditMode(f,null); clearFields(f, col==='invest'?['amount','name','memo','entry','exit','size','pct']:['amount','title','memo']); }
+      const f=$(col==='invest'?'#inv-form':col==='futlog'?'#fut-form':'#tx-form');
+      if(f.dataset.editId===id){
+        setEditMode(f,null);
+        if(col==='futlog') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','size','pct']:['amount','title','memo']);
+      }
       store.remove(col,id).catch(bad);
     }
   });
+
+  $('#fut-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const f=e.target, v=k=>String(f[k].value||'').trim(), n=k=>v(k)===''?null:Number(v(k));
+    const rec={sym:v('sym').toUpperCase(), side:v('side'), lev:n('lev')||1, margin:v('margin'),
+      entry:n('entry'), exit:n('exit'), pnl:n('pnl'), pct:n('pct'), held:n('held'), closed:n('closed'),
+      open:v('open'), close:v('close'), memo:v('memo')};
+    if(!rec.sym || rec.pnl==null || !rec.close){ alert('종목, 실현 손익, 청산 시각은 꼭 적어 주세요.'); return; }
+    if(rec.open && rec.open>rec.close){ alert('진입 시각이 청산 시각보다 늦어요.'); return; }
+    const editId=f.dataset.editId;
+    const done=()=>{ setEditMode(f,null); const keep={sym:rec.sym, side:rec.side, lev:rec.lev, margin:rec.margin}; f.reset(); for(const k in keep) f[k].value=keep[k]; S.ui.fMonth=rec.close.slice(0,7); render(); };
+    if(editId){
+      const old=S.futlog.find(x=>x.id===editId);
+      store.set('futlog', editId, replaced(old, FUT_FIELDS, rec)).then(done).catch(bad);
+    } else {
+      store.add('futlog', {...rec, createdAt:Date.now()}).then(done).catch(bad);
+    }
+  });
+  $('#f-prev').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,-1); render();});
+  $('#f-next').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,1); render();});
 
   $('#inv-form').addEventListener('submit',e=>{
     e.preventDefault();
@@ -1520,7 +1701,7 @@ function bindEvents(){
   });
   $('#export-btn').addEventListener('click',()=>{
     const strip=a=>a.map(({id,...r})=>r);
-    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx), market:strip(S.market), themes:S.themes, habits:S.habits, habitlog:strip(S.habitlog), routine:S.routine},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx), market:strip(S.market), themes:S.themes, habits:S.habits, habitlog:strip(S.habitlog), routine:S.routine, futlog:strip(S.futlog)},null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dashboard-export-'+ymd(new Date())+'.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   });
@@ -1577,7 +1758,7 @@ async function main(){
     $('#login-view').hidden=true; $('#app').hidden=false;
     $('#who').textContent=u.email||'';
     showErr('');
-    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.loaded={}; AUTO.done=false;
+    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.futlog=[]; S.loaded={}; AUTO.done=false;
     store.subscribe(()=>{ render(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
