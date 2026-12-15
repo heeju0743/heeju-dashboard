@@ -68,6 +68,10 @@ th:first-child,td:first-child{text-align:left}
 td.l{text-align:left;white-space:normal}
 .del{background:none;border:0;color:var(--ink2);cursor:pointer;padding:2px 6px;border-radius:6px}
 .del:hover{color:var(--danger);background:var(--wash)}
+.edit{background:none;border:0;color:var(--ink2);cursor:pointer;padding:2px 6px;border-radius:6px}
+.edit:hover{color:var(--accent);background:var(--wash)}
+td.row-btns{white-space:nowrap}
+form.entry.editing{background:var(--wash);border-radius:10px;padding:10px;box-shadow:inset 0 0 0 1px var(--accent)}
 form.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
 form.entry label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)}
 form.entry label.wide{grid-column:span 2}
@@ -170,6 +174,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
         </div>
         <label class="wide">메모 (선택)<input name="memo"></label>
         <button class="btn" type="submit">추가</button>
+        <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
     </section>
     <section class="card">
@@ -268,6 +273,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
         <label>거래대금<input name="vol" inputmode="decimal"></label>
         <label>시간<input name="time" placeholder="예: 09:30"></label>
         <button class="btn" type="submit">추가</button>
+        <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
     </section>
     <section class="card">
@@ -310,6 +316,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
         <label>내용<input name="title" placeholder="예: 점심"></label>
         <label>메모 (선택)<input name="memo"></label>
         <button class="btn" type="submit">추가</button>
+        <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
     </section>
     <section class="card">
@@ -591,7 +598,7 @@ function renderInvest(){
       <td>${kindLabel(e)}</td>
       <td>${e.kind==='pnl'?signed(num(e.amount),ccyOf(e.market)):money(num(e.amount),ccyOf(e.market))}</td>
       <td class="l">${esc(e.name)}</td><td class="l">${posDetail(e)}</td><td class="l">${esc(e.memo)}</td>
-      <td><button class="del" data-del="invest:${esc(e.id)}" aria-label="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
+      <td class="row-btns"><button class="edit" data-edit="invest:${esc(e.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="invest:${esc(e.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">기록이 없어요.</p>';
 
   // 입력 폼의 시장 목록
@@ -636,7 +643,7 @@ function stockTable(title, d, key, cols, heads){
   const arr=d[key]||[]; if(!arr.length) return '';
   return `<h3>${title} (${arr.length})</h3><div class="tbl-wrap"><table><thead><tr>${heads.map(x=>`<th>${x}</th>`).join('')}<th></th></tr></thead><tbody>`+
     arr.map((s,i)=>'<tr>'+cols.map((c,k)=>`<td${k===0||c==='theme'?' class="l"':''}>${c==='change'?chg(s[c]):esc(s[c]||'')}</td>`).join('')+
-      `<td><button class="del" data-mkdel="${esc(d.date)}|${key}|${i}" aria-label="삭제">✕</button></td></tr>`).join('')+'</tbody></table></div>';
+      `<td class="row-btns"><button class="edit" data-mkedit="${esc(d.date)}|${key}|${i}" aria-label="고치기" title="고치기">✎</button><button class="del" data-mkdel="${esc(d.date)}|${key}|${i}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table></div>';
 }
 function dayHtml(d){
   const m=d.market||{};
@@ -651,7 +658,8 @@ function dayHtml(d){
   if(m.memo) h+='<h3>메모</h3><div class="memo">'+esc(m.memo)+'</div>';
   h+=stockTable('주도주', d, 'stocks', ['name','theme','change','price','vol','time'], ['종목','테마','등락률','가격','거래대금','시간']);
   h+=stockTable('상한가 · 20% 이상', d, 'uh', ['name','type','theme','change','vol','time'], ['종목','구분','테마','등락률','거래대금','시간']);
-  return h || '<p class="hint">이 날은 적어 둔 내용이 없어요.</p>';
+  const fill=`<p style="margin:0 0 8px"><button class="btn ghost" data-mkfill="${esc(d.date)}">✎ 이 날 지수 · 수급 · 메모 고치기</button></p>`;
+  return fill + (h || '<p class="hint">이 날은 적어 둔 내용이 없어요.</p>');
 }
 function renderMarket(){
   const start=periodStart(S.ui.mkPeriod), label=PERIOD_LABEL[S.ui.mkPeriod];
@@ -770,7 +778,7 @@ function renderBudget(){
   $('#tx-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>구분</th><th>카테고리</th><th>금액</th><th>내용</th><th>메모</th><th></th></tr></thead><tbody>'+
     rows.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.type)}</td><td class="l">${esc(t.cat)}</td>
       <td>${t.type==='수입'?'+':'−'}${won(num(t.amount))}</td><td class="l">${esc(t.title)}</td><td class="l">${esc(t.memo)}</td>
-      <td><button class="del" data-del="tx:${esc(t.id)}" aria-label="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
+      <td class="row-btns"><button class="edit" data-edit="tx:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="tx:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">이 달에 기록이 없어요.</p>';
   fillTxCats();
 }
@@ -778,7 +786,8 @@ function fillTxCats(){
   const sel=$('#tx-cat'), prev=sel.value;
   const list=$('#tx-type').value==='수입' ? S.settings.incCats : S.settings.expCats;
   sel.innerHTML=list.map(c=>`<option>${esc(c)}</option>`).join('');
-  if(list.includes(prev)) sel.value=prev;
+  if(prev && !list.includes(prev) && $('#tx-form').dataset.editId) sel.insertAdjacentHTML('beforeend',`<option>${esc(prev)}</option>`);
+  if(prev && [...sel.options].some(o=>o.value===prev)) sel.value=prev;
 }
 
 /* ---------- 설정 ---------- */
@@ -889,6 +898,7 @@ async function firebaseStore(){
     saveSettings:o=>F.setDoc(F.doc(db,'users',uid,'meta','settings'),o),
     saveThemes:list=>F.setDoc(F.doc(db,'users',uid,'meta','themes'),{list}),
     put:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),obj,{merge:true}),
+    set:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),obj),
     async putMany(name,list){
       for(let i=0;i<list.length;i+=400){
         const b=F.writeBatch(db);
@@ -960,6 +970,7 @@ function demoStore(){
     async addMany(n,arr){arr.forEach(o=>S[n].push({id:id(),...o})); cb();},
     saveThemes(list){S.themes=list; cb(); return Promise.resolve();},
     put(n,i,o){merge(n,i,o); cb(); return Promise.resolve();},
+    set(n,i,o){const k=S[n].findIndex(x=>x.id===i); if(k>=0) S[n][k]={id:i,...o}; else S[n].push({id:i,...o}); cb(); return Promise.resolve();},
     async putMany(n,list){list.forEach(([i,o])=>merge(n,i,o)); cb();},
   };
 }
@@ -972,6 +983,68 @@ function render(){
   else if(S.ui.tab==='market') renderMarket();
   else if(S.ui.tab==='budget') renderBudget();
   else renderSettings();
+}
+
+/* ---------- 기록 고치기 ---------- */
+// 폼을 '고치기' 상태로 바꾸거나(id) 원래 '추가' 상태로 되돌림(null)
+function setEditMode(form, id){
+  const h=form.previousElementSibling, sub=form.querySelector('button[type=submit]'), cancel=form.querySelector('[data-cancel]');
+  if(!h.dataset.orig) h.dataset.orig=h.textContent;
+  if(!sub.dataset.orig) sub.dataset.orig=sub.textContent;
+  if(id!=null){
+    form.dataset.editId=id; h.textContent=h.dataset.orig.replace('추가','고치기');
+    sub.textContent='수정 저장'; cancel.hidden=false; form.classList.add('editing');
+    form.scrollIntoView({behavior:'smooth', block:'center'});
+  } else {
+    delete form.dataset.editId; h.textContent=h.dataset.orig;
+    sub.textContent=sub.dataset.orig; cancel.hidden=true; form.classList.remove('editing');
+  }
+}
+function clearFields(form, names){ for(const k of names) if(form[k]) form[k].value=''; }
+const INV_FIELDS=['date','market','ccy','kind','amount','name','memo','side','lev','margin','entry','exit','size','pct'];
+const TX_FIELDS=['date','type','cat','amount','title','memo'];
+// 폼에 없는 다른 항목은 그대로 두고, 폼이 다루는 항목만 새 값으로 바꾼 전체 기록
+function replaced(old, fields, rec){
+  const o={...(old||{})}; delete o.id;
+  for(const k of fields) delete o[k];
+  return {...o, ...rec, createdAt:(old&&old.createdAt)||rec.createdAt||Date.now()};
+}
+function editInvest(id){
+  const e=S.invest.find(x=>x.id===id), f=$('#inv-form'); if(!e) return;
+  f.date.value=e.date||'';
+  if(![...f.market.options].some(o=>o.value===e.market)) f.market.insertAdjacentHTML('beforeend',`<option value="${esc(e.market)}">${esc(mkt(e.market).name)}</option>`);
+  f.market.value=e.market;
+  f.kind.value=e.kind==='pnl' ? (num(e.amount)<0?'loss':'gain') : e.kind;
+  f.amount.value=Math.abs(num(e.amount));
+  f.name.value=e.name||''; f.memo.value=e.memo||'';
+  f.side.value=e.side||'long'; f.lev.value=e.lev||1; f.margin.value=e.margin||'격리';
+  for(const k of ['entry','exit','size','pct']) f[k].value=(e[k]==null?'':e[k]);
+  updateInvForm(); setEditMode(f, id);
+}
+function editTx(id){
+  const t=S.tx.find(x=>x.id===id), f=$('#tx-form'); if(!t) return;
+  f.dataset.editId=id;
+  f.date.value=t.date||''; f.type.value=t.type||'지출';
+  f.cat.innerHTML=`<option>${esc(t.cat||'')}</option>`; f.cat.value=t.cat||''; fillTxCats();
+  f.amount.value=num(t.amount); f.title.value=t.title||''; f.memo.value=t.memo||'';
+  setEditMode(f, id);
+}
+function editStock(ref){
+  const [date,key,i]=ref.split('|'), d=S.market.find(x=>x.date===date), s=d&&(d[key]||[])[Number(i)], f=$('#mk-stock-form');
+  if(!s) return;
+  f.date.value=date; f.kind.value=key==='stocks'?'lead':(s.type==='20%이상'?'20%이상':'상한가');
+  for(const k of ['name','theme','change','price','vol','time']) f[k].value=s[k]||'';
+  setEditMode(f, ref);
+}
+function fillMarketDay(date){
+  const d=S.market.find(x=>x.date===date), f=$('#mk-form'); if(!d) return;
+  const m=d.market||{};
+  f.date.value=date;
+  for(const k of MK_FIELDS) f[k].value=m[k]||'';
+  f.sectors.value=(d.sectors||[]).join(', ');
+  f.querySelector('details.more').open=MK_SUP.some(([g])=>MK_WHO.some(([w])=>m['sup'+g+w]));
+  f.dataset.full='1'; f.classList.add('editing');
+  f.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
 function bindEvents(){
@@ -993,19 +1066,22 @@ function bindEvents(){
   $('#theme-chips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]'); if(b){S.ui.theme=b.dataset.theme; render();}});
   $('#mk-form').addEventListener('submit',e=>{
     e.preventDefault();
-    const f=new FormData(e.target), date=String(f.get('date')), m={};
+    const f=new FormData(e.target), date=String(f.get('date')), m={}, full=!!e.target.dataset.full;
     for(const k of MK_FIELDS){
-      let v=String(f.get(k)||'').trim(); if(!v) continue;
+      let v=String(f.get(k)||'').trim();
+      if(!v){ if(full) m[k]=''; continue; }   // 고치기 중에는 비운 칸을 지움
       if(k.endsWith('C') && !v.endsWith('%')) v=(pnum(v)>0 && !v.startsWith('+')?'+':'')+v+'%';
       m[k]=v;
     }
     const sectors=String(f.get('sectors')||'').split(',').map(s=>s.trim()).filter(Boolean);
-    const o={date}; if(Object.keys(m).length) o.market=m; if(sectors.length) o.sectors=sectors;
-    if(!o.market && !o.sectors){alert('저장할 내용을 하나 이상 적어 주세요.'); return;}
+    const o={date}; if(Object.keys(m).length) o.market=m; if(sectors.length||full) o.sectors=sectors;
+    if(!full && !o.market && !o.sectors){alert('저장할 내용을 하나 이상 적어 주세요.'); return;}
     S.ui.mkDay=date;
     store.put('market',date,o).catch(bad);
     for(const k of [...MK_FIELDS,'sectors']) e.target[k].value='';
+    delete e.target.dataset.full; e.target.classList.remove('editing');
   });
+  $('#mk-form').date.addEventListener('change',e=>{ const f=$('#mk-form'); if(f.dataset.full){ delete f.dataset.full; f.classList.remove('editing'); } });
   $('#mk-stock-form').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target), date=String(f.get('date')), kind=f.get('kind');
@@ -1015,19 +1091,56 @@ function bindEvents(){
     const key=kind==='lead'?'stocks':'uh'; if(key==='uh') rec.type=kind;
     const ex=S.market.find(d=>d.date===date)||{};
     S.ui.mkDay=date;
-    store.put('market',date,{date, [key]:[...(ex[key]||[]), rec]}).catch(bad);
+    const ed=e.target.dataset.editId;
+    if(ed){
+      // 고치기: 원래 자리에서 빼고 새 자리에 넣음 (같은 날·같은 구분이면 그 자리 그대로)
+      const [od,ok,oi]=ed.split('|'), old=S.market.find(x=>x.date===od);
+      if(!old || !(old[ok]||[])[Number(oi)]){ alert('고치던 종목을 찾지 못했어요. 다시 골라 주세요.'); setEditMode(e.target,null); return; }
+      if(od===date && ok===key){
+        const arr=(old[ok]||[]).slice(); arr[Number(oi)]={...arr[Number(oi)], ...rec};
+        for(const k of ['theme','change','price','vol','time']) if(!rec[k]) delete arr[Number(oi)][k];
+        if(key==='stocks') delete arr[Number(oi)].type;
+        store.put('market',date,{date,[key]:arr}).catch(bad);
+      } else if(od===date){
+        store.put('market',date,{date, [ok]:(old[ok]||[]).filter((_,k)=>k!==Number(oi)), [key]:[...(old[key]||[]), rec]}).catch(bad);
+      } else {
+        store.put('market',od,{[ok]:(old[ok]||[]).filter((_,k)=>k!==Number(oi))})
+          .then(()=>store.put('market',date,{date, [key]:[...(ex[key]||[]), rec]})).catch(bad);
+      }
+      setEditMode(e.target,null);
+    } else {
+      store.put('market',date,{date, [key]:[...(ex[key]||[]), rec]}).catch(bad);
+    }
     for(const k of ['name','theme','change','price','vol','time']) e.target[k].value='';
   });
   $('#mk-detail').addEventListener('click',e=>{
+    const fb=e.target.closest('[data-mkfill]'); if(fb){ fillMarketDay(fb.dataset.mkfill); return; }
+    const eb=e.target.closest('[data-mkedit]'); if(eb){ editStock(eb.dataset.mkedit); return; }
     const b=e.target.closest('[data-mkdel]'); if(!b) return;
     const [date,key,i]=b.dataset.mkdel.split('|'), d=S.market.find(x=>x.date===date); if(!d) return;
-    if(confirm('이 종목을 지울까요?')) store.put('market',date,{[key]:(d[key]||[]).filter((_,k)=>k!==Number(i))}).catch(bad);
+    if(confirm('이 종목을 지울까요?')){
+      const sf=$('#mk-stock-form'); if(sf.dataset.editId && sf.dataset.editId.startsWith(date+'|'+key+'|')){ setEditMode(sf,null); clearFields(sf,['name','theme','change','price','vol','time']); }
+      store.put('market',date,{[key]:(d[key]||[]).filter((_,k)=>k!==Number(i))}).catch(bad);
+    }
   });
 
   document.addEventListener('click',e=>{
+    const eb=e.target.closest('[data-edit]');
+    if(eb){ const [col,id]=eb.dataset.edit.split(':'); col==='invest'?editInvest(id):editTx(id); return; }
+    const cb=e.target.closest('[data-cancel]');
+    if(cb){
+      const f=cb.closest('form'); setEditMode(f,null);
+      clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','size','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
+      if(f.id==='tx-form') fillTxCats();
+      return;
+    }
     const b=e.target.closest('[data-del]'); if(!b) return;
     const [col,id]=b.dataset.del.split(':');
-    if(confirm('이 기록을 삭제할까요?')) store.remove(col,id).catch(bad);
+    if(confirm('이 기록을 삭제할까요?')){
+      const f=$(col==='invest'?'#inv-form':'#tx-form');
+      if(f.dataset.editId===id){ setEditMode(f,null); clearFields(f, col==='invest'?['amount','name','memo','entry','exit','size','pct']:['amount','title','memo']); }
+      store.remove(col,id).catch(bad);
+    }
   });
 
   $('#inv-form').addEventListener('submit',e=>{
@@ -1041,15 +1154,28 @@ function bindEvents(){
       rec.side=f.get('side'); rec.lev=num(f.get('lev'))||1; rec.margin=f.get('margin');
       for(const k of ['entry','exit','size','pct']) if(String(f.get(k)||'').trim()!=='') rec[k]=num(f.get(k));
     }
-    store.add('invest',rec).catch(bad);
+    const ed=e.target.dataset.editId;
+    if(ed){
+      const old=S.invest.find(x=>x.id===ed);
+      if(!old){ alert('고치던 기록을 찾지 못했어요. 이미 지워졌을 수 있어요.'); setEditMode(e.target,null); return; }
+      store.set('invest',ed,replaced(old, INV_FIELDS, rec)).catch(bad);
+      setEditMode(e.target,null);
+    } else store.add('invest',rec).catch(bad);
     for(const k of ['amount','name','memo','entry','exit','size','pct']) e.target[k].value='';
   });
   $('#tx-form').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target), a=Math.abs(num(f.get('amount')));
     if(!a){alert('금액을 입력해 주세요.'); return;}
-    store.add('tx',{date:f.get('date'), type:f.get('type'), cat:f.get('cat'), amount:a,
-      title:String(f.get('title')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()}).catch(bad);
+    const rec={date:f.get('date'), type:f.get('type'), cat:f.get('cat'), amount:a,
+      title:String(f.get('title')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()};
+    const ed=e.target.dataset.editId;
+    if(ed){
+      const old=S.tx.find(x=>x.id===ed);
+      if(!old){ alert('고치던 기록을 찾지 못했어요. 이미 지워졌을 수 있어요.'); setEditMode(e.target,null); return; }
+      setEditMode(e.target,null);
+      store.set('tx',ed,replaced(old, TX_FIELDS, rec)).catch(bad);
+    } else store.add('tx',rec).catch(bad);
     S.ui.month=String(f.get('date')).slice(0,7);
     e.target.amount.value=''; e.target.title.value=''; e.target.memo.value='';
   });
