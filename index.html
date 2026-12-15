@@ -94,6 +94,9 @@ h3{font-size:13px;margin:14px 0 6px;color:var(--ink2);font-weight:600}
 details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 0}
 .habit-today{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
 .hb{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);cursor:pointer;text-align:left;font-size:14px}
+.hb-row{display:flex;align-items:center;gap:1px;min-width:0}
+.hb-row .hb{flex:1;min-width:0}
+.rt-row.has{grid-template-columns:52px 1fr auto}
 .hb .ck{width:18px;height:18px;border-radius:50%;border:2px solid var(--axis);flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:var(--on-accent)}
 .hb.done{border-color:var(--accent);background:var(--wash)}
 .hb.done .ck{background:var(--accent);border-color:var(--accent)}
@@ -447,7 +450,7 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
       </section>
       <section class="card">
         <h2>습관별 기록</h2>
-        <p class="hint">연속은 오늘(오늘 아직 안 했으면 어제)까지 이어진 날 수예요. ✎ 이름 바꾸기 · ✕ 목록에서 빼기</p>
+        <p class="hint">연속은 오늘(오늘 아직 안 했으면 어제)까지 이어진 날 수예요. ✎ 이름 바꾸기 · ✕ 습관과 체크 기록 삭제</p>
         <div class="tbl-wrap" id="h-stats"></div>
       </section>
     </div>
@@ -507,7 +510,7 @@ const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','al
 
 const S = {
   invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), loaded:{},
-  habits:[], habitlog:[], routine:{}, futlog:[],
+  habits:[], habitlog:[], routine:{}, futlog:[], mkHidden:{},
   ui:{tab:'home', fMonth:ym(new Date()), market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', hMonth:ym(new Date())},
 };
 let store = null;
@@ -787,7 +790,8 @@ function dayHtml(d){
   if(m.memo) h+='<h3>메모</h3><div class="memo">'+esc(m.memo)+'</div>';
   h+=stockTable('주도주', d, 'stocks', ['name','theme','change','price','vol','time'], ['종목','테마','등락률','가격','거래대금','시간']);
   h+=stockTable('상한가 · 20% 이상', d, 'uh', ['name','type','theme','change','vol','time'], ['종목','구분','테마','등락률','거래대금','시간']);
-  const fill=`<p style="margin:0 0 8px"><button class="btn ghost" data-mkfill="${esc(d.date)}">✎ 이 날 지수 · 수급 · 메모 고치기</button></p>`;
+  const fill=`<p style="margin:0 0 8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn ghost" data-mkfill="${esc(d.date)}">✎ 이 날 지수 · 수급 · 메모 고치기</button>`+
+    `<button class="btn ghost" data-mkdaydel="${esc(d.date)}" style="color:var(--danger)">✕ 이 날 기록 전체 삭제</button></p>`;
   return fill + (h || '<p class="hint">이 날은 적어 둔 내용이 없어요.</p>');
 }
 function renderMarket(){
@@ -1020,7 +1024,12 @@ async function firebaseStore(){
         if(s.exists()) S.settings={...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...s.data()};
         onData();
       }, onErr));
-      unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); if(!s.metadata.fromCache) S.loaded.market=true; onData();}, onErr));
+      unsubs.push(F.onSnapshot(col('market'), s=>{
+        const all=s.docs.map(d=>({id:d.id,...d.data()}));
+        S.market=all.filter(d=>!d.hidden);                       // 지운 날은 표시만 남겨 자동 업데이트가 다시 채우지 않게 함
+        S.mkHidden=Object.fromEntries(all.filter(d=>d.hidden).map(d=>[d.date||d.id,1]));
+        if(!s.metadata.fromCache) S.loaded.market=true; onData();
+      }, onErr));
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
       unsubs.push(F.onSnapshot(col('futlog'), s=>{S.futlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
       unsubs.push(F.onSnapshot(col('habitlog'), s=>{S.habitlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
@@ -1028,12 +1037,20 @@ async function firebaseStore(){
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','routine'), s=>{S.routine=s.exists()?(s.data().times||{}):{}; onData();}, onErr));
     },
     saveHabits:list=>F.setDoc(F.doc(db,'users',uid,'meta','habits'),{list}),
+    async dropHabitChecks(hid, days){   // 습관을 지울 때 그 습관의 체크만 날짜 기록에서 지움
+      for(let i=0;i<days.length;i+=400){
+        const b=F.writeBatch(db);
+        days.slice(i,i+400).forEach(d=>b.update(F.doc(db,'users',uid,'habitlog',d), new F.FieldPath('done',hid), F.deleteField()));
+        await b.commit();
+      }
+    },
     saveRoutine:times=>F.setDoc(F.doc(db,'users',uid,'meta','routine'),{times}),
     add:(name,obj)=>F.addDoc(col(name),obj),
     remove:(name,id)=>F.deleteDoc(F.doc(db,'users',uid,name,id)),
     saveSettings:o=>F.setDoc(F.doc(db,'users',uid,'meta','settings'),o),
     saveThemes:list=>F.setDoc(F.doc(db,'users',uid,'meta','themes'),{list}),
-    put:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),obj,{merge:true}),
+    put:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),(name==='market'&&S.mkHidden[id])?{...obj,hidden:false}:obj,{merge:true}),
+    hideMarketDay:date=>F.setDoc(F.doc(db,'users',uid,'market',date),{date, hidden:true}),
     set:(name,id,obj)=>F.setDoc(F.doc(db,'users',uid,name,id),obj),
     async putMany(name,list){
       for(let i=0;i<list.length;i+=400){
@@ -1118,8 +1135,10 @@ function demoStore(){
     async addMany(n,arr){arr.forEach(o=>S[n].push({id:id(),...o})); cb();},
     saveThemes(list){S.themes=list; cb(); return Promise.resolve();},
     saveHabits(list){S.habits=JSON.parse(JSON.stringify(list)); cb(); return Promise.resolve();},
+    dropHabitChecks(hid, days){ S.habitlog.forEach(d=>{ if(days.includes(d.id) && d.done) delete d.done[hid]; }); cb(); return Promise.resolve(); },
     saveRoutine(t){S.routine={...t}; cb(); return Promise.resolve();},
-    put(n,i,o){merge(n,i,o); cb(); return Promise.resolve();},
+    put(n,i,o){ if(n==='market') delete S.mkHidden[i]; merge(n,i,o); cb(); return Promise.resolve();},
+    hideMarketDay(date){ S.market=S.market.filter(d=>d.date!==date); S.mkHidden[date]=1; cb(); return Promise.resolve(); },
     set(n,i,o){const k=S[n].findIndex(x=>x.id===i); if(k>=0) S[n][k]={id:i,...o}; else S[n].push({id:i,...o}); cb(); return Promise.resolve();},
     async putMany(n,list){list.forEach(([i,o])=>merge(n,i,o)); cb();},
   };
@@ -1189,17 +1208,20 @@ function renderHome(){
   $('#r-today-hint').textContent = total ? `누르면 체크되고, 한 번 더 누르면 풀려요.` : '아래에서 습관을 추가하거나, 설정 탭에서 기존 대시보드 백업 파일을 가져오세요.';
   $('#r-today').innerHTML=S.habits.map(h=>{
     const on=isDone(hm,today,h.id);
-    return `<button type="button" class="hb${on?' done':''}" data-hc="${today}|${esc(h.id)}" aria-pressed="${on}"><span class="ck">${on?'✓':''}</span>${esc(h.name)}</button>`;
+    return `<div class="hb-row"><button type="button" class="hb${on?' done':''}" data-hc="${today}|${esc(h.id)}" aria-pressed="${on}"><span class="ck">${on?'✓':''}</span>${esc(h.name)}</button>`+
+      `<button type="button" class="edit" data-hedit="${esc(h.id)}" aria-label="${esc(h.name)} 이름 바꾸기" title="이름 바꾸기">✎</button>`+
+      `<button type="button" class="del" data-hdel="${esc(h.id)}" aria-label="${esc(h.name)} 삭제" title="삭제">✕</button></div>`;
   }).join('');
   // 시간별 루틴 (입력 중인 칸은 건드리지 않음)
   const box=$('#r-times');
   if(!box.dataset.built){
-    box.innerHTML=RT_HOURS.map(h=>`<label class="rt-row" data-h="${h}"><span>${h}:00</span><input data-rt="${h}" placeholder="비어 있음" aria-label="${h}시 루틴"></label>`).join('');
+    box.innerHTML=RT_HOURS.map(h=>`<div class="rt-row" data-h="${h}"><span>${h}:00</span><input data-rt="${h}" placeholder="비어 있음" aria-label="${h}시 루틴"><button type="button" class="del" data-rtclear="${h}" aria-label="${h}시 루틴 지우기" title="지우기" hidden>✕</button></div>`).join('');
     box.dataset.built='1';
   }
   const nowH=pad(new Date().getHours());
   box.querySelectorAll('.rt-row').forEach(r=>r.classList.toggle('now', r.dataset.h===nowH));
   box.querySelectorAll('input[data-rt]').forEach(i=>{ if(document.activeElement!==i) i.value=S.routine[i.dataset.rt]||''; });
+  box.querySelectorAll('.rt-row').forEach(r=>{ const has=!!S.routine[r.dataset.h]; r.classList.toggle('has',has); r.querySelector('[data-rtclear]').hidden=!has; });
 }
 
 /* ---------- 선물 매매내역 (OKX 포지션 기록 형식, 청산 시각 기준 달마다 누적) ---------- */
@@ -1330,7 +1352,7 @@ function renderHabitStats(hm, st, today){
       const r=rateFor(mo+'-01', today, hm, {[x.id]:st[x.id]}); // 이 습관만
       let total=0; for(const done of Object.values(hm)) if(done[x.id]) total++;
       return `<tr><td class="l">${esc(x.name)}</td><td>${r.can?Math.round(r.got/r.can*100)+'%':'—'}</td><td>${streakOf(hm,x.id,today)}일</td><td>${total}번</td><td>${st[x.id]?st[x.id].slice(2).replace(/-/g,'.'):'—'}</td>
-        <td class="row-btns"><button class="edit" data-hedit="${esc(x.id)}" aria-label="${esc(x.name)} 이름 바꾸기">✎</button><button class="del" data-hdel="${esc(x.id)}" aria-label="${esc(x.name)} 빼기">✕</button></td></tr>`;
+        <td class="row-btns"><button class="edit" data-hedit="${esc(x.id)}" aria-label="${esc(x.name)} 이름 바꾸기">✎</button><button class="del" data-hdel="${esc(x.id)}" aria-label="${esc(x.name)} 삭제" title="삭제">✕</button></td></tr>`;
     }).join('')+`</tbody></table>`;
 }
 function toggleHabit(date, id){
@@ -1395,6 +1417,7 @@ async function autoSync(){
   for(const [date,day] of Object.entries(a.days||{})){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     const d=S.market.find(x=>x.date===date);
+    if(S.mkHidden[date]) continue;                         // 내가 지운 날은 다시 채우지 않음
     if(d && d.auto && d.auto.v===day.v) continue;          // 이미 반영한 버전
     const o={date, auto:{v:day.v||''}}, em=(d&&d.market)||{}, m={};
     for(const [k,v] of Object.entries(day.market||{})) if(v!=null && v!=='' && (em[k]==null || em[k]==='')) m[k]=v;
@@ -1569,6 +1592,15 @@ function bindEvents(){
   });
   $('#mk-detail').addEventListener('click',e=>{
     const fb=e.target.closest('[data-mkfill]'); if(fb){ fillMarketDay(fb.dataset.mkfill); return; }
+    const db=e.target.closest('[data-mkdaydel]');
+    if(db){
+      const date=db.dataset.mkdaydel;
+      if(confirm(`${date} 시장 기록(지수 · 수급 · 섹터 · 메모 · 종목)을 모두 지울까요?\n되돌릴 수 없고, 자동 업데이트로 다시 채워지지 않아요.`)){
+        const sf=$('#mk-stock-form'); if(sf.dataset.editId && sf.dataset.editId.startsWith(date+'|')){ setEditMode(sf,null); clearFields(sf,['name','theme','change','price','vol','time']); }
+        S.ui.mkDay=''; store.hideMarketDay(date).catch(bad);
+      }
+      return;
+    }
     const eb=e.target.closest('[data-mkedit]'); if(eb){ editStock(eb.dataset.mkedit); return; }
     const b=e.target.closest('[data-mkdel]'); if(!b) return;
     const [date,key,i]=b.dataset.mkdel.split('|'), d=S.market.find(x=>x.date===date); if(!d) return;
@@ -1713,14 +1745,24 @@ function bindEvents(){
     if(ed){
       const h=S.habits.find(x=>x.id===ed.dataset.hedit); if(!h) return;
       const name=(prompt('습관 이름', h.name)||'').trim();
-      if(name && name!==h.name) store.saveHabits(S.habits.map(x=>x.id===h.id?{...x,name}:x)).catch(bad);
+      if(!name || name===h.name) return;
+      if(S.habits.some(x=>x.id!==h.id && x.name===name)){ alert('같은 이름의 습관이 이미 있어요.'); return; }
+      store.saveHabits(S.habits.map(x=>x.id===h.id?{...x,name}:x)).catch(bad);
       return;
     }
     const dl=e.target.closest('[data-hdel]');
     if(dl){
       const h=S.habits.find(x=>x.id===dl.dataset.hdel); if(!h) return;
-      if(confirm(`"${h.name}"을(를) 목록에서 뺄까요? 지난 체크 기록은 남아 있지만 화면에는 보이지 않아요.`))
-        store.saveHabits(S.habits.filter(x=>x.id!==h.id)).catch(bad);
+      const days=S.habitlog.filter(d=>d.done && h.id in d.done).map(d=>d.id);
+      if(confirm(`"${h.name}" 습관을 삭제할까요?\n체크 기록 ${days.length}일도 함께 지워지고 되돌릴 수 없어요.`))
+        store.saveHabits(S.habits.filter(x=>x.id!==h.id)).then(()=>store.dropHabitChecks(h.id, days)).catch(bad);
+      return;
+    }
+    const rc=e.target.closest('[data-rtclear]');
+    if(rc){
+      const times={...S.routine}; delete times[rc.dataset.rtclear];
+      const i=$(`#r-times input[data-rt="${rc.dataset.rtclear}"]`); if(i) i.value='';
+      store.saveRoutine(times).catch(bad);
     }
   });
   $('#habit-add').addEventListener('submit',e=>{
@@ -1758,7 +1800,7 @@ async function main(){
     $('#login-view').hidden=true; $('#app').hidden=false;
     $('#who').textContent=u.email||'';
     showErr('');
-    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.futlog=[]; S.loaded={}; AUTO.done=false;
+    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.futlog=[]; S.mkHidden={}; S.loaded={}; AUTO.done=false;
     store.subscribe(()=>{ render(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
