@@ -1,0 +1,51 @@
+name: 시장 기록 자동 수집
+
+on:
+  schedule:
+    - cron: '40 7 * * 1-5'   # 평일 16:40 (한국 시간)
+    - cron: '30 9 * * 1-5'   # 평일 18:30 한 번 더 (앞에서 빠진 값 보충)
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: '최근 며칠(거래일)의 지수·수급을 채울까요? 0이면 오늘만'
+        default: '0'
+      refresh_themes:
+        description: '네이버 테마 표를 지금 새로 만들까요?'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 시세 가져오기
+        shell: powershell
+        env:
+          BACKFILL: ${{ github.event.inputs.backfill }}
+          REFRESH: ${{ github.event.inputs.refresh_themes }}
+        run: |
+          $opt = @{ Out = 'data'; Backfill = 0 }
+          if ($env:BACKFILL -match '^\d+$') { $opt.Backfill = [int]$env:BACKFILL }
+          if ($env:REFRESH -eq 'true') { $opt.RefreshThemes = $true }
+          & .\scripts\market-update.ps1 @opt
+
+      - name: 저장
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then echo "바뀐 내용 없음"; exit 0; fi
+          git commit -m "시장 기록 자동 업데이트"
+          git pull --rebase
+          git push
