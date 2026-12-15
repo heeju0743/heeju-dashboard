@@ -92,6 +92,24 @@ form.entry label.wide{grid-column:span 2}
 .memo{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
 h3{font-size:13px;margin:14px 0 6px;color:var(--ink2);font-weight:600}
 details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 0}
+.habit-today{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.hb{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);cursor:pointer;text-align:left;font-size:14px}
+.hb .ck{width:18px;height:18px;border-radius:50%;border:2px solid var(--axis);flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:var(--on-accent)}
+.hb.done{border-color:var(--accent);background:var(--wash)}
+.hb.done .ck{background:var(--accent);border-color:var(--accent)}
+.prog{height:8px;border-radius:4px;background:var(--grid);overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.rt-row{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;padding:2px 0}
+.rt-row span{color:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}
+.rt-row.now span{color:var(--accent);font-weight:700}
+.rt-row.now input{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+table.hgrid th,table.hgrid td{text-align:center;padding:4px 1px;font-size:11px}
+table.hgrid th:first-child,table.hgrid td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);font-size:13px;padding-right:8px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+table.hgrid th.sat{color:var(--loss-text)}table.hgrid th.sun{color:var(--profit-text)}
+table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underline}
+.hc{width:20px;height:20px;border-radius:5px;border:1px solid var(--axis);background:none;cursor:pointer;padding:0;color:var(--on-accent);font-size:11px;line-height:1}
+.hc.on{background:var(--accent);border-color:var(--accent)}
+.hc:disabled{opacity:.3;cursor:default}
 @media (max-width:520px){.wrap{padding:10px}.hero{font-size:22px}form.entry label.wide{grid-column:auto}}
 </style>
 </head>
@@ -117,6 +135,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
     <button data-tab="invest" class="on">투자</button>
     <button data-tab="market">시장</button>
     <button data-tab="budget">가계부</button>
+    <button data-tab="routine">루틴</button>
     <button data-tab="settings">설정</button>
   </nav>
 
@@ -326,6 +345,51 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
     </section>
   </div>
 
+  <!-- 루틴 · 습관 -->
+  <div id="tab-routine" hidden>
+    <div class="grid cards" id="r-cards"></div>
+    <div class="grid two">
+      <section class="card">
+        <h2>오늘의 습관</h2>
+        <p class="hint" id="r-today-hint"></p>
+        <div class="habit-today" id="r-today"></div>
+        <form id="habit-add" style="display:flex;gap:6px;margin-top:12px">
+          <input name="name" placeholder="새 습관 이름" style="flex:1" required>
+          <button class="btn" type="submit">습관 추가</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2>시간별 루틴</h2>
+        <p class="hint">매일 반복하는 하루 계획이에요. 칸을 고치고 다른 곳을 누르면 저장돼요. 지금 시간은 강조돼요.</p>
+        <div id="r-times"></div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="filters" style="justify-content:space-between;margin-bottom:4px">
+        <h2 style="margin:0">습관 체크</h2>
+        <div class="month-nav">
+          <button class="btn ghost" id="h-prev" aria-label="이전 달">‹</button>
+          <strong id="h-month"></strong>
+          <button class="btn ghost" id="h-next" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <p class="hint" id="h-month-hint"></p>
+      <div class="tbl-wrap" id="h-grid"></div>
+    </section>
+    <div>
+      <section class="card">
+        <h2>월별 달성률</h2>
+        <p class="hint">모든 습관을 합친 비율 · 최근 12개월 (습관을 시작한 날부터 셈)</p>
+        <div class="chart"><canvas id="c-habit"></canvas><div class="empty" id="e-habit" hidden>아직 체크한 기록이 없어요</div></div>
+      </section>
+      <section class="card">
+        <h2>습관별 기록</h2>
+        <p class="hint">연속은 오늘(오늘 아직 안 했으면 어제)까지 이어진 날 수예요. ✎ 이름 바꾸기 · ✕ 목록에서 빼기</p>
+        <div class="tbl-wrap" id="h-stats"></div>
+      </section>
+    </div>
+  </div>
+
   <!-- 설정 -->
   <div id="tab-settings" class="settings" hidden>
     <section class="card">
@@ -345,7 +409,7 @@ details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 
     </section>
     <section class="card">
       <h2>기존 대시보드 데이터 가져오기</h2>
-      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요. 마켓 캘린더 · 상한가 캘린더 · 테마주 목록은 시장 탭으로 들어가요 (같은 날짜는 덮어써서 여러 번 가져와도 괜찮아요). 이 대시보드에서 내보낸 파일이나 선물 기록 파일도 여기서 가져올 수 있어요.</p>
+      <p class="hint">백업 파일(heeju_data_backup_….json)을 고르면 매매일지는 투자 기록으로, 가계부 거래내역은 가계부로 옮겨져요. 기존 대시보드의 초기 자본은 첫 매매일의 입금으로 들어가요. 마켓 캘린더 · 상한가 캘린더 · 테마주 목록은 시장 탭으로, 습관 체크 기록은 루틴 탭으로 들어가요 (같은 날짜 · 같은 이름은 덮어써서 여러 번 가져와도 괜찮아요). 이 대시보드에서 내보낸 파일이나 선물 기록 파일도 여기서 가져올 수 있어요.</p>
       <input type="file" id="import-file" accept=".json,application/json">
       <p class="hint" id="import-msg" style="margin-top:8px"></p>
     </section>
@@ -380,7 +444,8 @@ const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','al
 
 const S = {
   invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), loaded:{},
-  ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:''},
+  habits:[], habitlog:[], routine:{},
+  ui:{tab:'invest', market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', hMonth:ym(new Date())},
 };
 let store = null;
 
@@ -894,7 +959,12 @@ async function firebaseStore(){
       }, onErr));
       unsubs.push(F.onSnapshot(col('market'), s=>{S.market=s.docs.map(d=>({id:d.id,...d.data()})); if(!s.metadata.fromCache) S.loaded.market=true; onData();}, onErr));
       unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
+      unsubs.push(F.onSnapshot(col('habitlog'), s=>{S.habitlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
+      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','habits'), s=>{S.habits=s.exists()?(s.data().list||[]):[]; onData();}, onErr));
+      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','routine'), s=>{S.routine=s.exists()?(s.data().times||{}):{}; onData();}, onErr));
     },
+    saveHabits:list=>F.setDoc(F.doc(db,'users',uid,'meta','habits'),{list}),
+    saveRoutine:times=>F.setDoc(F.doc(db,'users',uid,'meta','routine'),{times}),
     add:(name,obj)=>F.addDoc(col(name),obj),
     remove:(name,id)=>F.deleteDoc(F.doc(db,'users',uid,name,id)),
     saveSettings:o=>F.setDoc(F.doc(db,'users',uid,'meta','settings'),o),
@@ -956,11 +1026,17 @@ function demoStore(){
     }
     S.themes=[{name:'반도체', subs:[{name:'HBM', stocks:[{n:'예시A',c:'000001',uh:5,fi:'A'},{n:'예시B',c:'000002',uh:2,fi:'B'}]}]},
               {name:'로봇', subs:[{name:'협동로봇', stocks:[{n:'예시C',c:'000003',uh:3,fi:'C'}]}]}];
+    S.habits=[{id:'hA',name:'예시: 스트레칭'},{id:'hB',name:'예시: 독서'},{id:'hC',name:'예시: 시장 체크'},{id:'hD',name:'예시: 영어 공부',since:day(20)}];
+    for(let k=120;k>=1;k--){
+      const done={}; S.habits.forEach((h,i)=>{ if((!h.since||day(k)>=h.since) && rnd()>0.15+i*0.08) done[h.id]=true; });
+      S.habitlog.push({id:day(k), date:day(k), done});
+    }
+    S.routine={'07':'기상 · 스트레칭','08':'출근 준비','09':'장 시작 · 시장 체크','12':'점심','15':'장 마감 정리','21':'독서','23':'잠자리'};
   }
   function merge(n,i,o){
     const ex=S[n].find(x=>x.id===i);
     if(!ex){ S[n].push({id:i,...o}); return; }
-    Object.assign(ex, o, o.market?{market:{...(ex.market||{}), ...o.market}}:{});
+    Object.assign(ex, o, o.market?{market:{...(ex.market||{}), ...o.market}}:{}, o.done?{done:{...(ex.done||{}), ...o.done}}:{});
   }
   return {
     login(){}, logout(){location.href=location.pathname;},
@@ -971,6 +1047,8 @@ function demoStore(){
     saveSettings(o){S.settings=o; cb(); return Promise.resolve();},
     async addMany(n,arr){arr.forEach(o=>S[n].push({id:id(),...o})); cb();},
     saveThemes(list){S.themes=list; cb(); return Promise.resolve();},
+    saveHabits(list){S.habits=JSON.parse(JSON.stringify(list)); cb(); return Promise.resolve();},
+    saveRoutine(t){S.routine={...t}; cb(); return Promise.resolve();},
     put(n,i,o){merge(n,i,o); cb(); return Promise.resolve();},
     set(n,i,o){const k=S[n].findIndex(x=>x.id===i); if(k>=0) S[n][k]={id:i,...o}; else S[n].push({id:i,...o}); cb(); return Promise.resolve();},
     async putMany(n,list){list.forEach(([i,o])=>merge(n,i,o)); cb();},
@@ -979,12 +1057,158 @@ function demoStore(){
 
 /* ---------- 화면 ---------- */
 function render(){
-  for(const t of ['invest','market','budget','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
+  for(const t of ['invest','market','budget','routine','settings']) $('#tab-'+t).hidden=S.ui.tab!==t;
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===S.ui.tab));
   if(S.ui.tab==='invest') renderInvest();
   else if(S.ui.tab==='market') renderMarket();
   else if(S.ui.tab==='budget') renderBudget();
+  else if(S.ui.tab==='routine') renderRoutine();
   else renderSettings();
+}
+
+/* ---------- 루틴 · 습관 ---------- */
+// 저장: meta/habits {list:[{id,name,since}]}, habitlog/{날짜} {date, done:{습관id:true}}, meta/routine {times:{'06':'…'}}
+const RT_HOURS=Array.from({length:18},(_,i)=>pad(i+6));   // 06 ~ 23시
+function habitMap(){ const m={}; for(const d of S.habitlog) m[d.date||d.id]=d.done||{}; return m; }
+function isDone(hm,date,id){ return !!(hm[date] && hm[date][id]); }
+function addDays(s,k){ const d=new Date(s+'T00:00:00'); d.setDate(d.getDate()+k); return ymd(d); }
+// 습관을 시작한 날: 직접 정한 날 또는 처음 체크한 날 중 이른 날
+function habitStarts(hm){
+  const st={};
+  for(const h of S.habits) st[h.id]=h.since||'';
+  for(const [d,done] of Object.entries(hm)) for(const [id,v] of Object.entries(done)) if(v && st[id]!==undefined && (!st[id] || d<st[id])) st[id]=d;
+  return st;
+}
+function rateFor(from, to, hm, st){   // 기간 [from, to] 동안 체크 수 / 할 수 있던 수
+  let can=0, got=0;
+  for(let d=from; d<=to; d=addDays(d,1)) for(const h of S.habits){
+    if(!st[h.id] || d<st[h.id]) continue;
+    can++; if(isDone(hm,d,h.id)) got++;
+  }
+  return {can, got, pct: can ? got/can*100 : null};
+}
+function streakOf(hm,id,today){
+  let d=isDone(hm,today,id) ? today : addDays(today,-1), n=0;
+  while(isDone(hm,d,id)){ n++; d=addDays(d,-1); }
+  return n;
+}
+function renderRoutine(){
+  const hm=habitMap(), st=habitStarts(hm), today=ymd(new Date()), mo=ym(new Date());
+  const doneToday=S.habits.filter(h=>isDone(hm,today,h.id)).length, total=S.habits.length;
+  const mr=rateFor(mo+'-01', today, hm, st);
+  let best=null; for(const h of S.habits){ const s=streakOf(hm,h.id,today); if(!best || s>best.s) best={h,s}; }
+  $('#r-cards').innerHTML=`
+    <div class="card"><div class="stat-head">오늘 한 습관</div>
+      <div class="hero">${doneToday} / ${total}</div>
+      <div class="prog" role="progressbar" aria-valuenow="${doneToday}" aria-valuemax="${total}"><i style="width:${total?doneToday/total*100:0}%"></i></div>
+      <div class="sub">${esc(new Date().toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'}))}</div></div>
+    <div class="card"><div class="stat-head">이번 달 달성률</div>
+      <div class="hero">${mr.pct==null?'—':Math.round(mr.pct)+'%'}</div>
+      <div class="sub">${mr.got}번 체크 · 할 수 있던 날 ${mr.can}번</div></div>
+    <div class="card"><div class="stat-head">가장 길게 이어가는 습관</div>
+      <div class="hero">${best && best.s ? best.s+'일' : '—'}</div>
+      <div class="sub">${best && best.s ? esc(best.h.name)+' · 연속' : '오늘부터 시작해 봐요'}</div></div>`;
+  // 오늘의 습관
+  $('#r-today-hint').textContent = total ? `누르면 체크되고, 한 번 더 누르면 풀려요.` : '아래에서 습관을 추가하거나, 설정 탭에서 기존 대시보드 백업 파일을 가져오세요.';
+  $('#r-today').innerHTML=S.habits.map(h=>{
+    const on=isDone(hm,today,h.id);
+    return `<button type="button" class="hb${on?' done':''}" data-hc="${today}|${esc(h.id)}" aria-pressed="${on}"><span class="ck">${on?'✓':''}</span>${esc(h.name)}</button>`;
+  }).join('');
+  // 시간별 루틴 (입력 중인 칸은 건드리지 않음)
+  const box=$('#r-times');
+  if(!box.dataset.built){
+    box.innerHTML=RT_HOURS.map(h=>`<label class="rt-row" data-h="${h}"><span>${h}:00</span><input data-rt="${h}" placeholder="비어 있음" aria-label="${h}시 루틴"></label>`).join('');
+    box.dataset.built='1';
+  }
+  const nowH=pad(new Date().getHours());
+  box.querySelectorAll('.rt-row').forEach(r=>r.classList.toggle('now', r.dataset.h===nowH));
+  box.querySelectorAll('input[data-rt]').forEach(i=>{ if(document.activeElement!==i) i.value=S.routine[i.dataset.rt]||''; });
+  renderHabitGrid(hm, st, today);
+  renderHabitStats(hm, st, today);
+}
+function renderHabitGrid(hm, st, today){
+  const m=S.ui.hMonth, [Y,M]=m.split('-').map(Number), n=new Date(Y,M,0).getDate();
+  $('#h-month').textContent=`${Y}년 ${M}월`;
+  if(!S.habits.length){ $('#h-grid').innerHTML='<p class="hint">등록된 습관이 없어요.</p>'; $('#h-month-hint').textContent=''; return; }
+  const days=Array.from({length:n},(_,i)=>m+'-'+pad(i+1));
+  const last=days.filter(d=>d<=today).pop();
+  const r=last ? rateFor(m+'-01', last, hm, st) : {pct:null,got:0,can:0};
+  $('#h-month-hint').textContent = r.pct==null ? '아직 지나지 않은 달이에요.' : `이 달 달성률 ${Math.round(r.pct)}% (${r.got} / ${r.can}) · 칸을 누르면 그날 기록이 바뀌어요`;
+  const wd=d=>new Date(d+'T00:00:00').getDay();
+  let h=`<table class="hgrid"><thead><tr><th>습관</th>`+days.map(d=>{
+    const w=wd(d), c=[w===6?'sat':'', w===0?'sun':'', d===today?'today':''].join(' ').trim();
+    return `<th${c?` class="${c}"`:''}>${Number(d.slice(8))}</th>`;
+  }).join('')+`<th>달성</th></tr></thead><tbody>`;
+  for(const x of S.habits){
+    let got=0, can=0;
+    h+=`<tr><td title="${esc(x.name)}">${esc(x.name)}</td>`+days.map(d=>{
+      const on=isDone(hm,d,x.id), fut=d>today;
+      if(!fut && st[x.id] && d>=st[x.id]){ can++; if(on) got++; }
+      return `<td><button type="button" class="hc${on?' on':''}" data-hc="${d}|${esc(x.id)}" aria-label="${esc(x.name)} ${d}" aria-pressed="${on}"${fut?' disabled':''}>${on?'✓':''}</button></td>`;
+    }).join('')+`<td>${can?Math.round(got/can*100)+'%':'—'}</td></tr>`;
+  }
+  h+=`<tr><td style="color:var(--ink2)">하루 합계</td>`+days.map(d=>{
+    const c=S.habits.filter(x=>isDone(hm,d,x.id)).length;
+    return `<td style="color:var(--ink2)">${d>today?'':c}</td>`;
+  }).join('')+`<td></td></tr></tbody></table>`;
+  $('#h-grid').innerHTML=h;
+}
+function renderHabitStats(hm, st, today){
+  const mo=ym(new Date());
+  // 월별 달성률 (최근 12개월, 한 계열이라 범례 없음)
+  const months=Array.from({length:12},(_,i)=>shiftMonth(mo,i-11));
+  const vals=months.map(m=>{
+    const end=m===mo ? today : addDays(shiftMonth(m,1)+'-01',-1);
+    const r=rateFor(m+'-01', end, hm, st); return r.pct==null ? null : Math.round(r.pct*10)/10;
+  });
+  const any=vals.some(v=>v!=null);
+  $('#e-habit').hidden=any;
+  const opt=baseOptions({fmt:v=>v.toFixed(1)+'%'});
+  opt.scales.y.min=0; opt.scales.y.max=100; opt.scales.y.ticks.callback=v=>v+'%';
+  opt.scales.x.ticks.callback=function(v){ const l=this.getLabelForValue(v); return Number(l.slice(5))+'월'; };
+  opt.plugins.tooltip.callbacks.title=items=>{ const l=items[0].label; return l.slice(0,4)+'년 '+Number(l.slice(5))+'월'; };
+  drawChart('c-habit',{type:'bar', data:{labels:months, datasets:[{label:'달성률', data:vals, backgroundColor:css('--s1'), borderRadius:4, borderSkipped:'start', maxBarThickness:28}]}, options:opt});
+  // 습관별 표
+  if(!S.habits.length){ $('#h-stats').innerHTML='<p class="hint">등록된 습관이 없어요.</p>'; return; }
+  $('#h-stats').innerHTML=`<table><thead><tr><th>습관</th><th>이번 달</th><th>연속</th><th>누적</th><th>시작</th><th></th></tr></thead><tbody>`+
+    S.habits.map(x=>{
+      const r=rateFor(mo+'-01', today, hm, {[x.id]:st[x.id]}); // 이 습관만
+      let total=0; for(const done of Object.values(hm)) if(done[x.id]) total++;
+      return `<tr><td class="l">${esc(x.name)}</td><td>${r.can?Math.round(r.got/r.can*100)+'%':'—'}</td><td>${streakOf(hm,x.id,today)}일</td><td>${total}번</td><td>${st[x.id]?st[x.id].slice(2).replace(/-/g,'.'):'—'}</td>
+        <td class="row-btns"><button class="edit" data-hedit="${esc(x.id)}" aria-label="${esc(x.name)} 이름 바꾸기">✎</button><button class="del" data-hdel="${esc(x.id)}" aria-label="${esc(x.name)} 빼기">✕</button></td></tr>`;
+    }).join('')+`</tbody></table>`;
+}
+function toggleHabit(date, id){
+  const cur=isDone(habitMap(), date, id);
+  return store.put('habitlog', date, {date, done:{[id]:!cur}}).catch(bad);
+}
+// 기존 대시보드 백업(habits: [{name, dailyChecks}]) 또는 이 대시보드 내보내기(habits, habitlog, routine) 가져오기
+async function importHabits(json){
+  const before=S.habits.length, list=S.habits.map(h=>({...h})), byName={}, idMap={};
+  list.forEach(h=>byName[h.name]=h);
+  const isDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d), log={};
+  for(const h of (Array.isArray(json.habits)?json.habits:[])){
+    if(!h || !String(h.name||'').trim()) continue;
+    const name=String(h.name).trim();
+    let x=byName[name];
+    if(!x){ x={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name}; list.push(x); byName[name]=x; }
+    if(h.id) idMap[h.id]=x.id;
+    if(h.since && (!x.since || h.since<x.since)) x.since=h.since;
+    for(const [d,v] of Object.entries(h.dailyChecks||{})) if(v===true && isDay(d)) (log[d]=log[d]||{})[x.id]=true;
+  }
+  for(const r of (Array.isArray(json.habitlog)?json.habitlog:[])){
+    const d=r && (r.date||r.id); if(!isDay(d)) continue;
+    for(const [id,v] of Object.entries(r.done||{})) if(v===true && idMap[id]) (log[d]=log[d]||{})[idMap[id]]=true;
+  }
+  if(list.length!==S.habits.length || list.some((h,i)=>h.since!==(S.habits[i]||{}).since)) await store.saveHabits(list);
+  const entries=Object.entries(log).map(([d,done])=>[d,{date:d,done}]);
+  if(entries.length) await store.putMany('habitlog', entries);
+  // 시간별 루틴: 비어 있는 시간만 채움
+  const src=json.routine || Object.fromEntries(Object.entries(json.plannerTimes||{}).map(([k,v])=>[pad(String(k).replace(/^t/,'')),v]));
+  const times={...S.routine}; let rt=0;
+  for(const [k,v] of Object.entries(src||{})) if(RT_HOURS.includes(k) && String(v||'').trim() && !times[k]){ times[k]=String(v).trim(); rt++; }
+  if(rt) await store.saveRoutine(times);
+  return {added:list.length-before, total:list.length, days:entries.length, rt};
 }
 
 /* ---------- 시장 기록 자동 업데이트 ---------- */
@@ -1281,6 +1505,9 @@ function bindEvents(){
       if(json.marketCalendar || json.uhCalendar || json.themeStocks || has(json.market) || has(json.themes)){
         const m=await importMarket(json); parts.push(`시장 기록 ${m.days}일, 테마 ${m.themes}개`);
       }
+      if(has(json.habits) || has(json.habitlog) || (json.routine && Object.keys(json.routine).length) || (json.plannerTimes && Object.values(json.plannerTimes).some(v=>String(v||'').trim()))){
+        const h=await importHabits(json); parts.push(`습관 ${h.total}개 (새로 ${h.added}개), 체크한 날 ${h.days}일${h.rt?`, 시간별 루틴 ${h.rt}칸`:''}`);
+      }
       if(has(json.invest) || has(json.tx)){
         const r=await importRecords(json); parts.push(r?`투자 기록 ${r.inv}건, 가계부 기록 ${r.tx}건`:'투자 · 가계부 기록은 건너뜀');
       } else if(has(json.trades) || has(json.transactions)){
@@ -1293,9 +1520,42 @@ function bindEvents(){
   });
   $('#export-btn').addEventListener('click',()=>{
     const strip=a=>a.map(({id,...r})=>r);
-    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx), market:strip(S.market), themes:S.themes},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(), settings:S.settings, invest:strip(S.invest), tx:strip(S.tx), market:strip(S.market), themes:S.themes, habits:S.habits, habitlog:strip(S.habitlog), routine:S.routine},null,2)],{type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='dashboard-export-'+ymd(new Date())+'.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+  // 루틴 · 습관
+  document.addEventListener('click',e=>{
+    const c=e.target.closest('[data-hc]');
+    if(c && !c.disabled){ const [d,id]=c.dataset.hc.split('|'); toggleHabit(d,id); return; }
+    const ed=e.target.closest('[data-hedit]');
+    if(ed){
+      const h=S.habits.find(x=>x.id===ed.dataset.hedit); if(!h) return;
+      const name=(prompt('습관 이름', h.name)||'').trim();
+      if(name && name!==h.name) store.saveHabits(S.habits.map(x=>x.id===h.id?{...x,name}:x)).catch(bad);
+      return;
+    }
+    const dl=e.target.closest('[data-hdel]');
+    if(dl){
+      const h=S.habits.find(x=>x.id===dl.dataset.hdel); if(!h) return;
+      if(confirm(`"${h.name}"을(를) 목록에서 뺄까요? 지난 체크 기록은 남아 있지만 화면에는 보이지 않아요.`))
+        store.saveHabits(S.habits.filter(x=>x.id!==h.id)).catch(bad);
+    }
+  });
+  $('#habit-add').addEventListener('submit',e=>{
+    e.preventDefault();
+    const name=String(new FormData(e.target).get('name')||'').trim(); if(!name) return;
+    if(S.habits.some(h=>h.name===name)){ alert('같은 이름의 습관이 이미 있어요.'); return; }
+    store.saveHabits([...S.habits, {id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, since:ymd(new Date())}])
+      .then(()=>e.target.reset()).catch(bad);
+  });
+  $('#h-prev').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,-1); render();});
+  $('#h-next').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,1); render();});
+  $('#r-times').addEventListener('change',e=>{
+    const i=e.target.closest('input[data-rt]'); if(!i) return;
+    const v=i.value.trim(), times={...S.routine};
+    if(v) times[i.dataset.rt]=v; else delete times[i.dataset.rt];
+    store.saveRoutine(times).catch(bad);
   });
   $('#logout-btn').addEventListener('click',()=>store.logout());
   $('#login-btn').addEventListener('click',()=>{
@@ -1317,7 +1577,7 @@ async function main(){
     $('#login-view').hidden=true; $('#app').hidden=false;
     $('#who').textContent=u.email||'';
     showErr('');
-    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.loaded={}; AUTO.done=false;
+    S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.loaded={}; AUTO.done=false;
     store.subscribe(()=>{ render(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
