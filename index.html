@@ -75,6 +75,15 @@ form.entry.editing{background:var(--wash);border-radius:10px;padding:10px;box-sh
 form.entry{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
 form.entry label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink2)}
 form.entry label.wide{grid-column:span 2}
+.jbox{grid-column:1/-1;border:1px solid var(--border);border-radius:10px;padding:6px 12px;background:var(--bg)}
+.jq{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:14px}
+.jq:last-child{border-bottom:0}.jq b{font-weight:600;margin-right:4px}.jq.col{flex-direction:column;align-items:stretch}.jq.col b{display:flex;gap:6px}
+.jn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11px;flex:none}
+.jq label.ck{display:inline-flex;flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink);cursor:pointer}
+.jl{display:inline-flex;align-items:center;gap:4px;color:var(--ink2)}.jin{width:110px}.jin.grow{flex:1;min-width:160px}
+.jq textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+tr.jr td{background:var(--bg);font-size:12px;color:var(--ink2);text-align:left;white-space:normal}
+tr.jr .tag{margin:0 4px 2px 0}
 .btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--border);font-weight:500}
 .month-nav{display:flex;align-items:center;gap:8px}
@@ -137,7 +146,7 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
   <nav class="tabs">
     <button data-tab="home" class="on">홈</button>
     <button data-tab="invest">투자</button>
-    <button data-tab="fut">선물 매매</button>
+    <button data-tab="fut">매매일지</button>
     <button data-tab="market">시장</button>
     <button data-tab="budget">가계부</button>
     <button data-tab="routine">루틴</button>
@@ -180,7 +189,7 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
     </div>
     <div class="grid cards" id="f-cards"></div>
     <section class="card">
-      <h2>매매 추가</h2>
+      <h2>매매일지 쓰기</h2>
       <form class="entry" id="fut-form">
         <label>종목<input name="sym" placeholder="예: SOXLUSDT" required></label>
         <label>포지션<select name="side"><option value="long">롱</option><option value="short">숏</option></select></label>
@@ -194,11 +203,36 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
         <label>청산 금액 (USDT)<input type="number" name="closed" step="any" inputmode="decimal"></label>
         <label>진입 시각<input type="datetime-local" name="open" step="1"></label>
         <label>청산 시각<input type="datetime-local" name="close" step="1" required></label>
-        <label class="wide">메모 (선택)<input name="memo" placeholder="진입 근거, 복기"></label>
+        <div class="jbox">
+          <div class="jq"><span class="jn">1</span><b>지금은 어떤 장인가?</b>
+            <label class="ck"><input type="checkbox" name="trend" value="추세장">추세장</label>
+            <label class="ck"><input type="checkbox" name="trend" value="횡보장">횡보장</label>
+            <label class="ck"><input type="checkbox" name="trend" value="하락장">하락장</label></div>
+          <div class="jq"><span class="jn">2</span><b>몇 분 · 몇 시간 · 며칠짜리로 보고 들어가는가?</b>
+            <label class="ck"><input type="checkbox" name="tf" value="분">분</label>
+            <label class="ck"><input type="checkbox" name="tf" value="시간">시간</label>
+            <label class="ck"><input type="checkbox" name="tf" value="일">일</label>
+            <input name="tfNote" placeholder="예: 15분봉, 4시간" class="jin" style="width:150px"></div>
+          <div class="jq"><span class="jn">3</span><b>지지와 저항 구간은 어디인가?</b>
+            <span class="jl">지지<input type="number" name="sup" step="any" inputmode="decimal" class="jin"></span>
+            <span class="jl">저항<input type="number" name="res" step="any" inputmode="decimal" class="jin"></span></div>
+          <div class="jq"><span class="jn">4</span><b>캔들과 거래량이 실제로 확인됐는가?</b>
+            <label class="ck"><input type="radio" name="cv" value="O">O</label>
+            <label class="ck"><input type="radio" name="cv" value="X">X</label></div>
+          <div class="jq"><span class="jn">5</span><b>손절가는 어디인가?</b>
+            <input type="number" name="sl" step="any" inputmode="decimal" class="jin"></div>
+          <div class="jq"><span class="jn">6</span><b>익절가는 어디인가?</b>
+            <span class="jl">1차<input type="number" name="tp1" step="any" inputmode="decimal" class="jin"></span>
+            <span class="jl">2차<input type="number" name="tp2" step="any" inputmode="decimal" class="jin"></span></div>
+          <div class="jq"><span class="jn">7</span><b>심리 상태는?</b>
+            <input name="mood" placeholder="예: 차분함, 조급함, 복수매매 충동" class="jin grow"></div>
+          <div class="jq col"><div style="display:flex;gap:6px;align-items:center"><span class="jn">8</span><b>매매일지</b></div>
+            <textarea name="memo" rows="3" placeholder="진입 근거, 진행 과정, 복기"></textarea></div>
+        </div>
         <button class="btn" type="submit">추가</button>
         <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
-      <p class="hint" style="margin:10px 0 0">OKX 포지션 기록(Position history) 순서대로 적어요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 돼요. 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
+      <p class="hint" style="margin:10px 0 0">위쪽 칸은 OKX 포지션 기록(Position history) 순서예요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 되고, 체크 1~8은 비워도 저장돼요. 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
     </section>
     <section class="card">
       <h2 id="f-list-title">이 달의 매매</h2>
@@ -271,7 +305,6 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
           <label>진입가<input type="number" name="entry" min="0" step="any" inputmode="decimal"></label>
           <label>청산가<input type="number" name="exit" min="0" step="any" inputmode="decimal"></label>
           <label>마진<select name="margin"><option>격리</option><option>교차</option></select></label>
-          <label>포지션 크기 (USDT)<input type="number" name="size" min="0" step="any" inputmode="decimal"></label>
           <label>수익률 % (선택)<input type="number" name="pct" step="any" inputmode="decimal"></label>
         </div>
         <label class="wide">메모 (선택)<input name="memo"></label>
@@ -1266,7 +1299,23 @@ function renderHome(){
 }
 
 /* ---------- 선물 매매내역 (OKX 포지션 기록 형식, 청산 시각 기준 달마다 누적) ---------- */
-const FUT_FIELDS=['sym','side','lev','margin','entry','exit','pnl','pct','held','closed','open','close','memo'];
+const FUT_FIELDS=['sym','side','lev','margin','entry','exit','pnl','pct','held','closed','open','close','memo',
+  'trend','tf','tfNote','sup','res','cv','sl','tp1','tp2','mood'];
+const FUT_MULTI=['trend','tf'];   // 체크박스 여러 개
+function journalHtml(t){
+  const has=v=>v!=null&&v!=='';
+  const parts=[];
+  if((t.trend||[]).length) parts.push(`<b>장</b> ${t.trend.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}`);
+  if((t.tf||[]).length||t.tfNote) parts.push(`<b>보는 기간</b> ${(t.tf||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')} ${t.tfNote?esc(t.tfNote):''}`);
+  if(has(t.sup)||has(t.res)) parts.push(`<b>지지</b> ${has(t.sup)?esc(t.sup):'—'} · <b>저항</b> ${has(t.res)?esc(t.res):'—'}`);
+  if(t.cv) parts.push(`<b>캔들·거래량 확인</b> <span class="tag">${esc(t.cv)}</span>`);
+  if(has(t.sl)) parts.push(`<b>손절</b> ${esc(t.sl)}`);
+  if(has(t.tp1)||has(t.tp2)) parts.push(`<b>익절</b> 1차 ${has(t.tp1)?esc(t.tp1):'—'} · 2차 ${has(t.tp2)?esc(t.tp2):'—'}`);
+  if(t.mood) parts.push(`<b>심리</b> ${esc(t.mood)}`);
+  let h=parts.length?`<div>${parts.join(' &nbsp;│&nbsp; ')}</div>`:'';
+  if(t.memo) h+=`<div class="memo" style="margin:6px 0 2px">${esc(t.memo)}</div>`;
+  return h;
+}
 function usdt(n){ return (Math.round(n*100)/100).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function sgnUsdt(n){ const v=Math.round(n*100)/100; if(!v) return '0.00 USDT'; return `<span class="${v>0?'pos':'neg'}">${v>0?'+':'-'}${usdt(Math.abs(v))} USDT</span>`; }
 function futMonth(t){ return String(t.close||t.open||'').slice(0,7); }
@@ -1305,17 +1354,17 @@ function renderFut(){
       <dl class="kv"><div><dt>전체 기간 누적</dt><dd>${sgnUsdt(tot.pnl)}</dd></div>
       <div><dt>전체 매매</dt><dd>${tot.n}번</dd></div></dl></div>`;
   $('#f-list-title').textContent=`${M}월의 매매 (${list.length})`;
-  $('#f-list').innerHTML = list.length ? `<table><thead><tr><th>종목</th><th>포지션</th><th>진입가</th><th>청산가</th><th>실현 손익</th><th>손익률</th><th>최대 보유</th><th>청산 금액</th><th>진입</th><th>청산</th><th>보유</th><th>메모</th><th></th></tr></thead><tbody>`+
+  $('#f-list').innerHTML = list.length ? `<table><thead><tr><th>종목</th><th>포지션</th><th>진입가</th><th>청산가</th><th>실현 손익</th><th>손익률</th><th>최대 보유</th><th>청산 금액</th><th>진입</th><th>청산</th><th>보유</th><th></th></tr></thead><tbody>`+
     list.map(t=>{
-      const p=futPct(t);
+      const p=futPct(t), j=journalHtml(t);
       return `<tr><td><b>${esc(t.sym)}</b></td>
         <td><b class="${t.side==='short'?'neg':'pos'}">${t.side==='short'?'숏':'롱'}</b> ${esc(t.lev||1)}x · ${esc(t.margin||'격리')}</td>
         <td>${t.entry!=null&&t.entry!==''?esc(t.entry):'—'}</td><td>${t.exit!=null&&t.exit!==''?esc(t.exit):'—'}</td>
         <td>${sgnUsdt(num(t.pnl))}</td><td>${pctTxt(p)}${t.pct==null||t.pct===''?(p==null?'':' <span class="mini-tag" title="진입가 · 청산가 · 레버리지로 계산">계산</span>'):''}</td>
         <td>${t.held?usdt(num(t.held)):'—'}</td><td>${t.closed?usdt(num(t.closed)):'—'}</td>
         <td>${dt(t.open)}</td><td>${dt(t.close)}</td><td>${holdTxt(t)}</td>
-        <td class="l">${esc(t.memo||'')}</td>
-        <td class="row-btns"><button class="edit" data-edit="futlog:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="futlog:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`;
+        <td class="row-btns"><button class="edit" data-edit="futlog:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="futlog:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`+
+        (j?`<tr class="jr"><td colspan="12">${j}</td></tr>`:'');
     }).join('')+'</tbody></table>' : '<p class="hint">이 달에 기록한 매매가 없어요.</p>';
   // 달마다 누적 표 · 차트
   const first=all.map(futMonth).sort()[0], now=ym(new Date());
@@ -1340,7 +1389,12 @@ function renderFut(){
 }
 function editFut(id){
   const t=S.futlog.find(x=>x.id===id), f=$('#fut-form'); if(!t) return;
-  for(const k of FUT_FIELDS) if(f[k]) f[k].value=(t[k]==null?'':t[k]);
+  f.reset();
+  for(const k of FUT_FIELDS){
+    if(FUT_MULTI.includes(k)){ f.querySelectorAll(`[name=${k}]`).forEach(c=>c.checked=(t[k]||[]).includes(c.value)); continue; }
+    if(k==='cv'){ f.querySelectorAll('[name=cv]').forEach(c=>c.checked=c.value===t.cv); continue; }
+    if(f[k]) f[k].value=(t[k]==null?'':t[k]);
+  }
   if(!t.side) f.side.value='long'; if(!t.margin) f.margin.value='격리'; if(!t.lev) f.lev.value=1;
   setEditMode(f, id);
 }
@@ -1535,7 +1589,7 @@ function editInvest(id){
   f.amount.value=Math.abs(num(e.amount));
   f.name.value=e.name||''; f.memo.value=e.memo||'';
   f.side.value=e.side||'long'; f.lev.value=e.lev||1; f.margin.value=e.margin||'격리';
-  for(const k of ['entry','exit','size','pct']) f[k].value=(e[k]==null?'':e[k]);
+  for(const k of ['entry','exit','pct']) f[k].value=(e[k]==null?'':e[k]);
   updateInvForm(); setEditMode(f, id);
 }
 function editTx(id){
@@ -1737,7 +1791,7 @@ function bindEvents(){
       const f=cb.closest('form'); setEditMode(f,null);
       if(f.id==='fut-form'){ f.reset(); return; }
       if(f.id==='th-stock-form'){ resetThemeStockForm(); return; }
-      clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','size','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
+      clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
       if(f.id==='tx-form') fillTxCats();
       return;
     }
@@ -1747,7 +1801,7 @@ function bindEvents(){
       const f=$(col==='invest'?'#inv-form':col==='futlog'?'#fut-form':'#tx-form');
       if(f.dataset.editId===id){
         setEditMode(f,null);
-        if(col==='futlog') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','size','pct']:['amount','title','memo']);
+        if(col==='futlog') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','pct']:['amount','title','memo']);
       }
       store.remove(col,id).catch(bad);
     }
@@ -1758,7 +1812,10 @@ function bindEvents(){
     const f=e.target, v=k=>String(f[k].value||'').trim(), n=k=>v(k)===''?null:Number(v(k));
     const rec={sym:v('sym').toUpperCase(), side:v('side'), lev:n('lev')||1, margin:v('margin'),
       entry:n('entry'), exit:n('exit'), pnl:n('pnl'), pct:n('pct'), held:n('held'), closed:n('closed'),
-      open:v('open'), close:v('close'), memo:v('memo')};
+      open:v('open'), close:v('close'), memo:v('memo'),
+      trend:[...f.querySelectorAll('[name=trend]:checked')].map(c=>c.value), tf:[...f.querySelectorAll('[name=tf]:checked')].map(c=>c.value),
+      tfNote:v('tfNote'), sup:n('sup'), res:n('res'), cv:(f.querySelector('[name=cv]:checked')||{}).value||'',
+      sl:n('sl'), tp1:n('tp1'), tp2:n('tp2'), mood:v('mood')};
     if(!rec.sym || rec.pnl==null || !rec.close){ alert('종목, 실현 손익, 청산 시각은 꼭 적어 주세요.'); return; }
     if(rec.open && rec.open>rec.close){ alert('진입 시각이 청산 시각보다 늦어요.'); return; }
     const editId=f.dataset.editId;
@@ -1782,7 +1839,7 @@ function bindEvents(){
       name:String(f.get('name')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()};
     if(!$('#fut-fields').hidden){
       rec.side=f.get('side'); rec.lev=num(f.get('lev'))||1; rec.margin=f.get('margin');
-      for(const k of ['entry','exit','size','pct']) if(String(f.get(k)||'').trim()!=='') rec[k]=num(f.get(k));
+      for(const k of ['entry','exit','pct']) if(String(f.get(k)||'').trim()!=='') rec[k]=num(f.get(k));
     }
     const ed=e.target.dataset.editId;
     if(ed){
@@ -1791,7 +1848,7 @@ function bindEvents(){
       store.set('invest',ed,replaced(old, INV_FIELDS, rec)).catch(bad);
       setEditMode(e.target,null);
     } else store.add('invest',rec).catch(bad);
-    for(const k of ['amount','name','memo','entry','exit','size','pct']) e.target[k].value='';
+    for(const k of ['amount','name','memo','entry','exit','pct']) e.target[k].value='';
   });
   $('#tx-form').addEventListener('submit',e=>{
     e.preventDefault();
