@@ -308,7 +308,9 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
           <option value="loss">손실 (−)</option>
           <option value="dep">입금</option>
           <option value="wd">인출</option>
+          <option value="adj">잔고 조정 (±)</option>
         </select></label>
+        <label id="adj-real-wrap" hidden>실제 잔고 (거래소)<input type="number" name="real" step="any" inputmode="decimal" placeholder="예: 393.89"></label>
         <label><span id="inv-amt-label">금액 (원)</span><input type="number" name="amount" min="0" step="1" inputmode="decimal" required></label>
         <label>종목 (선택)<input name="name" placeholder="예: SOXLUSDT"></label>
         <div id="fut-fields" style="display:contents">
@@ -323,6 +325,7 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
         <button class="btn" type="submit">추가</button>
         <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
+      <p class="hint" id="inv-adj-hint" style="margin:10px 0 0" hidden></p>
       <p class="hint" id="inv-fut-hint" style="margin:10px 0 0" hidden>선물은 여기서 입금 · 인출만 적어요. 매매 손익은 <button class="linkbtn" type="button" data-goto="fut">매매일지</button>에 적으면 위 선물 자본에 자동으로 더해져요.</p>
     </section>
     <section class="card">
@@ -671,6 +674,7 @@ function statsFor(ids, start){
     const a=amtIn(e,ccy), inP=e.date>=start;
     if(e.kind==='dep'){r.dep+=a; if(inP) r.pDep+=a;}
     else if(e.kind==='wd'){r.wd+=a; if(inP) r.pWd+=a;}
+    else if(e.kind==='adj'){r.pnl+=a; if(inP) r.pPnl+=a;}   // 잔고 조정: 자본 · 손익엔 넣고 매매 수 · 승률엔 안 넣음
     else {r.pnl+=a; if(inP){r.pPnl+=a; r.n++; if(a>0) r.win++;}}
   }
   r.bal=r.dep-r.wd+r.pnl;
@@ -705,6 +709,7 @@ function posDetail(e){
 function kindLabel(e){
   if(e.kind==='dep') return '입금';
   if(e.kind==='wd') return '인출';
+  if(e.kind==='adj') return '잔고 조정';
   return num(e.amount)>=0 ? '수익' : '손실';
 }
 
@@ -801,7 +806,7 @@ function renderInvest(){
     rows.slice(0,200).map(e=>`<tr><td>${esc(e.date)}</td>
       <td class="l"><i class="dot" style="background:var(${mkt(e.market).color})"></i> ${esc(mkt(e.market).name)}</td>
       <td>${kindLabel(e)}</td>
-      <td>${e.kind==='pnl'?signed(num(e.amount),ccyOf(e.market)):money(num(e.amount),ccyOf(e.market))}</td>
+      <td>${e.kind==='pnl'||e.kind==='adj'?signed(num(e.amount),ccyOf(e.market)):money(num(e.amount),ccyOf(e.market))}</td>
       <td class="l">${esc(e.name)}</td><td class="l">${posDetail(e)}</td><td class="l">${esc(e.memo)}</td>
       <td class="row-btns">${e.src==='futlog'?'<span class="mini-tag" title="매매일지에서 고치거나 지워요">매매일지</span> ':''}<button class="edit" data-edit="${e.src||'invest'}:${esc(e.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="${e.src||'invest'}:${esc(e.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">기록이 없어요.</p>';
@@ -821,10 +826,21 @@ function updateInvForm(){
   for(const o of f.kind.options) if(o.value==='gain'||o.value==='loss'){ o.hidden=futOnly; o.disabled=futOnly; }
   if(futOnly && (f.kind.value==='gain'||f.kind.value==='loss')) f.kind.value='dep';
   $('#inv-fut-hint').hidden=m!=='fut';
-  const k=f.kind.value, usdt=ccyOf(m)==='USDT';
+  const k=f.kind.value, usdt=ccyOf(m)==='USDT', adj=k==='adj';
   $('#fut-fields').hidden=!(m==='fut' && (k==='gain'||k==='loss'));
-  $('#inv-amt-label').textContent=usdt?'금액 (USDT)':'금액 (원)';
+  $('#adj-real-wrap').hidden=!adj;
+  $('#inv-adj-hint').hidden=!adj;
+  $('#inv-amt-label').textContent=(adj?'조정 금액 ':'금액 ')+(usdt?'(USDT)':'(원)');
   f.amount.step=usdt?'0.01':'1';
+  if(adj) f.amount.removeAttribute('min'); else f.amount.min='0';
+  if(adj) fillAdj();
+}
+// 잔고 조정: 실제 잔고를 넣으면 (실제 − 지금 대시보드 자본)을 조정 금액에 채움. 고치는 중이면 그 기록은 빼고 계산
+function fillAdj(){
+  const f=$('#inv-form'), m=f.market.value, real=String(f.real.value).trim();
+  const cur=statsFor([m],'0000-00-00').bal - (f.dataset.editId ? num((S.invest.find(x=>x.id===f.dataset.editId)||{}).amount) : 0);
+  $('#inv-adj-hint').textContent=`지금 대시보드 ${mkt(m).name} 자본: ${money(cur,ccyOf(m))}. 거래소 실제 잔고를 넣으면 차이를 조정 금액에 채워요. 펀딩비 · 수수료처럼 매매로 안 잡힌 차이를 맞출 때 써요 (매매 수 · 승률엔 안 들어가요).`;
+  if(real!=='') f.amount.value=Math.round((num(real)-cur)*100)/100;
 }
 
 /* ---------- 시장 ---------- */
@@ -1191,6 +1207,7 @@ function demoStore(){
     }
     S.invest.push({id:id(),date:day(25),market:'fut',kind:'wd',amount:300,memo:'예시 인출'});
     S.invest.push({id:'memoTest',date:'2026-12-12',market:'fut',kind:'pnl',amount:7.35,name:'SOXLUSDT',side:'long',lev:2,margin:'격리',entry:30.87,exit:31.83,pct:6.14,memo:'12/11 23:32 진입 → 12/12 00:23 청산'});
+    S.invest.push({id:'adjTest',date:'2026-12-15',market:'fut',kind:'pnl',amount:1.17,name:'',memo:''});
     for(let k=0;k<12;k++){
       const mm=shiftMonth(ym(new Date()),-k);
       S.tx.push({id:id(),date:mm+'-10',type:'수입',cat:'급여',amount:2800000,title:'예시 월급'});
@@ -1448,10 +1465,19 @@ function invToFut(e){
 async function migrateFutPnl(){
   if(MIG.busy || !store) return;
   const olds=S.invest.filter(e=>e.market==='fut' && e.kind==='pnl');
-  if(!olds.length) return;
+  // 종목 없는 손익 = 잔고 맞추려고 넣은 조정. 매매일지로 잘못 옮겨진 것은 투자 탭 잔고 조정으로 되돌림
+  const backs=S.futlog.filter(t=>t.from==='invest' && !t.sym);
+  if(!olds.length && !backs.length) return;
   MIG.busy=true;
   try{
+    for(const t of backs){
+      const iid=String(t.id).replace(/^inv_/,'');
+      if(!S.invest.some(e=>e.id===iid)) await store.set('invest', iid, {date:String(t.close||t.open).slice(0,10), market:'fut', ccy:'USDT', kind:'adj',
+        amount:Math.round(num(t.pnl)*100)/100, name:'', memo:t.memo||'잔고 맞추기', createdAt:t.createdAt||Date.now()});
+      await store.remove('futlog', t.id);
+    }
     for(const e of olds){
+      if(!String(e.name||'').trim()){ const {id:_,...o}=e; await store.set('invest', e.id, {...o, kind:'adj', memo:e.memo||'잔고 맞추기'}); continue; }
       const fid='inv_'+e.id;
       if(!S.futlog.some(t=>t.id===fid)) await store.set('futlog', fid, invToFut(e));
       await store.remove('invest', e.id);
@@ -1658,7 +1684,7 @@ function editInvest(id){
   if(![...f.market.options].some(o=>o.value===e.market)) f.market.insertAdjacentHTML('beforeend',`<option value="${esc(e.market)}">${esc(mkt(e.market).name)}</option>`);
   f.market.value=e.market;
   f.kind.value=e.kind==='pnl' ? (num(e.amount)<0?'loss':'gain') : e.kind;
-  f.amount.value=Math.abs(num(e.amount));
+  f.amount.value=e.kind==='adj' ? num(e.amount) : Math.abs(num(e.amount)); f.real.value='';
   f.name.value=e.name||''; f.memo.value=e.memo||'';
   f.side.value=e.side||'long'; f.lev.value=e.lev||1; f.margin.value=e.margin||'격리';
   for(const k of ['entry','exit','pct']) f[k].value=(e[k]==null?'':e[k]);
@@ -1867,7 +1893,7 @@ function bindEvents(){
       const f=cb.closest('form'); setEditMode(f,null);
       if(f.id==='fut-form'){ f.reset(); return; }
       if(f.id==='th-stock-form'){ resetThemeStockForm(); return; }
-      clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','pct']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
+      clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','pct','real']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
       if(f.id==='tx-form') fillTxCats();
       return;
     }
@@ -1877,7 +1903,7 @@ function bindEvents(){
       const f=$(col==='invest'?'#inv-form':col==='futlog'?'#fut-form':'#tx-form');
       if(f.dataset.editId===id){
         setEditMode(f,null);
-        if(col==='futlog') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','pct']:['amount','title','memo']);
+        if(col==='futlog') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','pct','real']:['amount','title','memo']);
       }
       store.remove(col,id).catch(bad);
     }
@@ -1911,9 +1937,9 @@ function bindEvents(){
   $('#inv-form').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target), kind=f.get('kind'), a=Math.abs(num(f.get('amount')));
-    if(!a){alert('금액을 입력해 주세요.'); return;}
+    if(!a){alert(kind==='adj'?'조정 금액이 0이에요. 실제 잔고나 조정 금액을 넣어 주세요.':'금액을 입력해 주세요.'); return;}
     const rec={date:f.get('date'), market:f.get('market'), ccy:ccyOf(f.get('market')),
-      kind:(kind==='gain'||kind==='loss')?'pnl':kind, amount:kind==='loss'?-a:a,
+      kind:(kind==='gain'||kind==='loss')?'pnl':kind, amount:kind==='loss'?-a:kind==='adj'?Math.round(num(f.get('amount'))*100)/100:a,
       name:String(f.get('name')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()};
     if(!$('#fut-fields').hidden){
       rec.side=f.get('side'); rec.lev=num(f.get('lev'))||1; rec.margin=f.get('margin');
@@ -1926,8 +1952,10 @@ function bindEvents(){
       store.set('invest',ed,replaced(old, INV_FIELDS, rec)).catch(bad);
       setEditMode(e.target,null);
     } else store.add('invest',rec).catch(bad);
-    for(const k of ['amount','name','memo','entry','exit','pct']) e.target[k].value='';
+    for(const k of ['amount','name','memo','entry','exit','pct','real']) e.target[k].value='';
+    updateInvForm();
   });
+  $('#inv-form').real.addEventListener('input',fillAdj);
   $('#tx-form').addEventListener('submit',e=>{
     e.preventDefault();
     const f=new FormData(e.target), a=Math.abs(num(f.get('amount')));
