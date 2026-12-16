@@ -87,6 +87,7 @@ tr.jr .tag{margin:0 4px 2px 0}
 .btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--border);font-weight:500}
 .month-nav{display:flex;align-items:center;gap:8px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--s1);text-decoration:underline;cursor:pointer}
 .month-nav strong{min-width:110px;text-align:center}
 .banner{border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px}
 .banner.demo{background:var(--wash);border:1px solid var(--accent)}
@@ -179,15 +180,6 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
 
   <!-- 선물 매매내역 -->
   <div id="tab-fut" hidden>
-    <div class="filters">
-      <div class="month-nav">
-        <button class="btn ghost" id="f-prev" aria-label="이전 달">‹</button>
-        <strong id="f-month"></strong>
-        <button class="btn ghost" id="f-next" aria-label="다음 달">›</button>
-      </div>
-      <span class="hint" style="margin:0">청산 시각 기준으로 달마다 모아요</span>
-    </div>
-    <div class="grid cards" id="f-cards"></div>
     <section class="card">
       <h2>매매일지 쓰기</h2>
       <form class="entry" id="fut-form">
@@ -235,24 +227,16 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
       <p class="hint" style="margin:10px 0 0">위쪽 칸은 OKX 포지션 기록(Position history) 순서예요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 되고, 체크 1~8은 비워도 저장돼요. 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
     </section>
     <section class="card">
-      <h2 id="f-list-title">이 달의 매매</h2>
+      <div class="filters" style="justify-content:space-between;margin-bottom:6px">
+        <h2 id="f-list-title" style="margin:0">이 달의 매매</h2>
+        <div class="month-nav">
+          <button class="btn ghost" id="fl-prev" aria-label="이전 달">‹</button>
+          <strong id="fl-month"></strong>
+          <button class="btn ghost" id="fl-next" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <p class="hint" style="margin:0 0 8px">청산 시각 기준으로 달마다 모아요. 월별 실현 손익 · 차트는 <button class="linkbtn" type="button" data-goto="invest">투자 탭 선물 카드 밑</button>에 있어요.</p>
       <div class="tbl-wrap" id="f-list"></div>
-    </section>
-    <div class="grid two">
-      <section class="card">
-        <h2>월별 실현 손익</h2>
-        <p class="hint">최근 12개월 · 빨강은 수익, 파랑은 손실</p>
-        <div class="chart"><canvas id="c-fut-month"></canvas><div class="empty" id="e-fut-month" hidden>아직 매매 기록이 없어요</div></div>
-      </section>
-      <section class="card">
-        <h2>누적 실현 손익</h2>
-        <p class="hint">첫 매매부터 달마다 더한 금액</p>
-        <div class="chart"><canvas id="c-fut-cum"></canvas><div class="empty" id="e-fut-cum" hidden>아직 매매 기록이 없어요</div></div>
-      </section>
-    </div>
-    <section class="card">
-      <h2>달마다 누적 기록</h2>
-      <div class="tbl-wrap" id="f-months"></div>
     </section>
   </div>
 
@@ -269,6 +253,34 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
     </div>
     <p class="hint" id="period-hint"></p>
     <div class="grid cards" id="inv-cards"></div>
+    <div id="inv-fut" hidden>
+      <div class="filters">
+        <strong style="display:flex;align-items:center;gap:6px"><i class="dot" style="background:var(--s3)"></i>선물 실현 손익</strong>
+        <div class="month-nav">
+          <button class="btn ghost" id="f-prev" aria-label="이전 달">‹</button>
+          <strong id="f-month"></strong>
+          <button class="btn ghost" id="f-next" aria-label="다음 달">›</button>
+        </div>
+        <span class="hint" style="margin:0">매매일지의 청산 시각 기준으로 달마다 모아요</span>
+      </div>
+      <div class="grid cards" id="f-cards"></div>
+      <div class="grid two">
+        <section class="card">
+          <h2>월별 실현 손익</h2>
+          <p class="hint">최근 12개월 · 빨강은 수익, 파랑은 손실</p>
+          <div class="chart"><canvas id="c-fut-month"></canvas><div class="empty" id="e-fut-month" hidden>아직 매매 기록이 없어요</div></div>
+        </section>
+        <section class="card">
+          <h2>누적 실현 손익</h2>
+          <p class="hint">첫 매매부터 달마다 더한 금액</p>
+          <div class="chart"><canvas id="c-fut-cum"></canvas><div class="empty" id="e-fut-cum" hidden>아직 매매 기록이 없어요</div></div>
+        </section>
+      </div>
+      <section class="card">
+        <h2>달마다 누적 기록</h2>
+        <div class="tbl-wrap" id="f-months"></div>
+      </section>
+    </div>
     <div class="grid two">
       <section class="card">
         <h2>일별 손익</h2>
@@ -311,6 +323,7 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
         <button class="btn" type="submit">추가</button>
         <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
+      <p class="hint" id="inv-fut-hint" style="margin:10px 0 0" hidden>선물은 여기서 입금 · 인출만 적어요. 매매 손익은 <button class="linkbtn" type="button" data-goto="fut">매매일지</button>에 적으면 위 선물 자본에 자동으로 더해져요.</p>
     </section>
     <section class="card">
       <h2>기록</h2>
@@ -643,10 +656,17 @@ function baseOptions({legend=false, horizontal=false, dateLabels=false, ccy='KRW
 }
 
 /* ---------- 투자 ---------- */
+// 투자 기록 + 매매일지(선물) 손익. 매매일지 한 건 = 선물 손익 한 건 (청산일 기준)
+function invRecs(){
+  const fut=S.futlog.filter(t=>t.close||t.open).map(t=>({id:t.id, src:'futlog', market:'fut', kind:'pnl', amount:num(t.pnl),
+    date:String(t.close||t.open).slice(0,10), name:t.sym, side:t.side, lev:t.lev, margin:t.margin, entry:t.entry, exit:t.exit,
+    pct:t.pct, memo:t.memo?String(t.memo).split('\n')[0].slice(0,40):'', createdAt:t.createdAt}));
+  return S.invest.concat(fut);
+}
 function statsFor(ids, start){
   const ccy=viewCcy(ids);
   const r={ccy, mixed:ids.some(id=>ccyOf(id)!==ccy), dep:0,wd:0,pnl:0,pDep:0,pWd:0,pPnl:0,n:0,win:0};
-  for(const e of S.invest){
+  for(const e of invRecs()){
     if(!ids.includes(e.market)) continue;
     const a=amtIn(e,ccy), inP=e.date>=start;
     if(e.kind==='dep'){r.dep+=a; if(inP) r.pDep+=a;}
@@ -702,11 +722,15 @@ function renderInvest(){
   if(ids.length>1) cards+=statCard('합계', null, statsFor(ids,start));
   for(const id of ids) cards+=statCard(mkt(id).name, mkt(id).color, statsFor([id],start));
   $('#inv-cards').innerHTML=cards || '<div class="card hint">설정에서 시장을 하나 이상 켜 주세요.</div>';
+  // 선물 카드 밑: 매매일지 월별 실현 손익
+  const showFut=ids.includes('fut');
+  $('#inv-fut').hidden=!showFut;
+  if(showFut) renderFutSummary();
 
   // 일별 손익
-  const vc=viewCcy(ids);
+  const vc=viewCcy(ids), RECS=invRecs();
   const byDate={};
-  for(const e of S.invest){
+  for(const e of RECS){
     if(e.kind==='pnl' && ids.includes(e.market) && e.date>=start) byDate[e.date]=(byDate[e.date]||0)+amtIn(e,vc);
   }
   const dDates=Object.keys(byDate).sort(), dVals=dDates.map(d=>byDate[d]);
@@ -718,7 +742,7 @@ function renderInvest(){
     options:baseOptions({dateLabels:true, ccy:vc})});
 
   // 누적 잔고 (처음부터 계산하고, 화면에는 선택 기간만)
-  const all=S.invest.filter(e=>ids.includes(e.market) && e.date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const all=RECS.filter(e=>ids.includes(e.market) && e.date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
   const dates=[...new Set(all.map(e=>e.date))];
   const run={}, series={};
   ids.forEach(id=>{run[id]=0; series[id]=[];});
@@ -742,7 +766,7 @@ function renderInvest(){
 
   // 월별 요약
   const months={};
-  for(const e of S.invest){
+  for(const e of RECS){
     if(!ids.includes(e.market) || e.date<start || e.kind==='dep') continue;
     const m=e.date.slice(0,7);
     months[m]=months[m]||{};
@@ -770,7 +794,7 @@ function renderInvest(){
   }
 
   // 기록 목록
-  const rows=S.invest.filter(e=>ids.includes(e.market) && e.date>=start)
+  const rows=RECS.filter(e=>ids.includes(e.market) && e.date>=start)
     .sort((a,b)=>(b.date||'').localeCompare(a.date||'') || num(b.createdAt)-num(a.createdAt));
   $('#inv-list-hint').textContent=`${label} · ${rows.length}건${rows.length>200?' (최근 200건만 표시)':''}`;
   $('#inv-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>시장</th><th>구분</th><th>금액</th><th>종목</th><th>포지션</th><th>메모</th><th></th></tr></thead><tbody>'+
@@ -779,7 +803,7 @@ function renderInvest(){
       <td>${kindLabel(e)}</td>
       <td>${e.kind==='pnl'?signed(num(e.amount),ccyOf(e.market)):money(num(e.amount),ccyOf(e.market))}</td>
       <td class="l">${esc(e.name)}</td><td class="l">${posDetail(e)}</td><td class="l">${esc(e.memo)}</td>
-      <td class="row-btns"><button class="edit" data-edit="invest:${esc(e.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="invest:${esc(e.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
+      <td class="row-btns">${e.src==='futlog'?'<span class="mini-tag" title="매매일지에서 고치거나 지워요">매매일지</span> ':''}<button class="edit" data-edit="${e.src||'invest'}:${esc(e.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="${e.src||'invest'}:${esc(e.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">기록이 없어요.</p>';
 
   // 입력 폼의 시장 목록
@@ -790,8 +814,14 @@ function renderInvest(){
   updateInvForm();
 }
 // 선물 손익을 넣을 때만 포지션 항목을 보여줌
+// 선물 손익은 매매일지에만 적음 (여기는 입금 · 인출만). 예전 선물 손익을 고칠 때만 손익 칸을 열어 둠
 function updateInvForm(){
-  const f=$('#inv-form'), m=f.market.value, k=f.kind.value, usdt=ccyOf(m)==='USDT';
+  const f=$('#inv-form'), m=f.market.value, editingPnl=f.dataset.editId && /gain|loss/.test(f.kind.value);
+  const futOnly=m==='fut' && !editingPnl;
+  for(const o of f.kind.options) if(o.value==='gain'||o.value==='loss'){ o.hidden=futOnly; o.disabled=futOnly; }
+  if(futOnly && (f.kind.value==='gain'||f.kind.value==='loss')) f.kind.value='dep';
+  $('#inv-fut-hint').hidden=m!=='fut';
+  const k=f.kind.value, usdt=ccyOf(m)==='USDT';
   $('#fut-fields').hidden=!(m==='fut' && (k==='gain'||k==='loss'));
   $('#inv-amt-label').textContent=usdt?'금액 (USDT)':'금액 (원)';
   f.amount.step=usdt?'0.01':'1';
@@ -1160,6 +1190,7 @@ function demoStore(){
         side, lev:1+Math.floor(rnd()*3), margin:'격리', entry:+e.toFixed(2), exit:x});
     }
     S.invest.push({id:id(),date:day(25),market:'fut',kind:'wd',amount:300,memo:'예시 인출'});
+    S.invest.push({id:'memoTest',date:'2026-12-12',market:'fut',kind:'pnl',amount:7.35,name:'SOXLUSDT',side:'long',lev:2,margin:'격리',entry:30.87,exit:31.83,pct:6.14,memo:'12/11 23:32 진입 → 12/12 00:23 청산'});
     for(let k=0;k<12;k++){
       const mm=shiftMonth(ym(new Date()),-k);
       S.tx.push({id:id(),date:mm+'-10',type:'수입',cat:'급여',amount:2800000,title:'예시 월급'});
@@ -1336,23 +1367,11 @@ function futStats(list){
   for(const t of list){ const p=num(t.pnl); r.pnl+=p; if(p>0){r.win++; r.gain+=p;} else r.loss+=p; }
   return r;
 }
+// 매매일지 탭: 이 달의 매매 목록
 function renderFut(){
   const m=S.ui.fMonth, [Y,M]=m.split('-').map(Number);
-  $('#f-month').textContent=`${Y}년 ${M}월`;
+  $('#fl-month').textContent=`${Y}년 ${M}월`;
   const all=S.futlog.filter(t=>futMonth(t)), list=all.filter(t=>futMonth(t)===m).sort((a,b)=>String(b.close).localeCompare(String(a.close)));
-  const ms=futStats(list), cum=futStats(all.filter(t=>futMonth(t)<=m)), tot=futStats(all);
-  const avgWin=ms.win?ms.gain/ms.win:0, avgLoss=(ms.n-ms.win)?ms.loss/(ms.n-ms.win):0;
-  $('#f-cards').innerHTML=`
-    <div class="card"><div class="stat-head">${M}월 실현 손익</div><div class="hero">${sgnUsdt(ms.pnl)}</div>
-      <div class="sub">${ms.n}번 매매 · ${ms.win}승 ${ms.n-ms.win}패</div>
-      <dl class="kv"><div><dt>승률</dt><dd>${ms.n?Math.round(ms.win/ms.n*100)+'%':'—'}</dd></div>
-      <div><dt>손익비</dt><dd>${avgWin&&avgLoss?(avgWin/Math.abs(avgLoss)).toFixed(2):'—'}</dd></div>
-      <div><dt>평균 수익</dt><dd>${avgWin?sgnUsdt(avgWin):'—'}</dd></div>
-      <div><dt>평균 손실</dt><dd>${avgLoss?sgnUsdt(avgLoss):'—'}</dd></div></dl></div>
-    <div class="card"><div class="stat-head">${M}월까지 누적</div><div class="hero">${sgnUsdt(cum.pnl)}</div>
-      <div class="sub">${cum.n}번 매매 · 승률 ${cum.n?Math.round(cum.win/cum.n*100)+'%':'—'}</div>
-      <dl class="kv"><div><dt>전체 기간 누적</dt><dd>${sgnUsdt(tot.pnl)}</dd></div>
-      <div><dt>전체 매매</dt><dd>${tot.n}번</dd></div></dl></div>`;
   $('#f-list-title').textContent=`${M}월의 매매 (${list.length})`;
   $('#f-list').innerHTML = list.length ? `<table><thead><tr><th>종목</th><th>포지션</th><th>진입가</th><th>청산가</th><th>실현 손익</th><th>손익률</th><th>최대 보유</th><th>청산 금액</th><th>진입</th><th>청산</th><th>보유</th><th></th></tr></thead><tbody>`+
     list.map(t=>{
@@ -1366,6 +1385,25 @@ function renderFut(){
         <td class="row-btns"><button class="edit" data-edit="futlog:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="futlog:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`+
         (j?`<tr class="jr"><td colspan="12">${j}</td></tr>`:'');
     }).join('')+'</tbody></table>' : '<p class="hint">이 달에 기록한 매매가 없어요.</p>';
+}
+// 투자 탭 선물 카드 밑: 월별 실현 손익 카드 · 차트 · 누적 표
+function renderFutSummary(){
+  const m=S.ui.fMonth, [Y,M]=m.split('-').map(Number);
+  $('#f-month').textContent=`${Y}년 ${M}월`;
+  const all=S.futlog.filter(t=>futMonth(t)), list=all.filter(t=>futMonth(t)===m);
+  const ms=futStats(list), cum=futStats(all.filter(t=>futMonth(t)<=m)), tot=futStats(all);
+  const avgWin=ms.win?ms.gain/ms.win:0, avgLoss=(ms.n-ms.win)?ms.loss/(ms.n-ms.win):0;
+  $('#f-cards').innerHTML=`
+    <div class="card"><div class="stat-head">${M}월 실현 손익</div><div class="hero">${sgnUsdt(ms.pnl)}</div>
+      <div class="sub">${ms.n}번 매매 · ${ms.win}승 ${ms.n-ms.win}패</div>
+      <dl class="kv"><div><dt>승률</dt><dd>${ms.n?Math.round(ms.win/ms.n*100)+'%':'—'}</dd></div>
+      <div><dt>손익비</dt><dd>${avgWin&&avgLoss?(avgWin/Math.abs(avgLoss)).toFixed(2):'—'}</dd></div>
+      <div><dt>평균 수익</dt><dd>${avgWin?sgnUsdt(avgWin):'—'}</dd></div>
+      <div><dt>평균 손실</dt><dd>${avgLoss?sgnUsdt(avgLoss):'—'}</dd></div></dl></div>
+    <div class="card"><div class="stat-head">${M}월까지 누적</div><div class="hero">${sgnUsdt(cum.pnl)}</div>
+      <div class="sub">${cum.n}번 매매 · 승률 ${cum.n?Math.round(cum.win/cum.n*100)+'%':'—'}</div>
+      <dl class="kv"><div><dt>전체 기간 누적</dt><dd>${sgnUsdt(tot.pnl)}</dd></div>
+      <div><dt>전체 매매</dt><dd>${tot.n}번</dd></div></dl></div>`;
   // 달마다 누적 표 · 차트
   const first=all.map(futMonth).sort()[0], now=ym(new Date());
   const months=[]; if(first){ for(let x=first; x<=now; x=shiftMonth(x,1)) months.push(x); }
@@ -1386,6 +1424,40 @@ function renderFut(){
   const o2=baseOptions({fmt}); o2.scales.y.beginAtZero=true; o2.scales.x.ticks.callback=lbl; o2.plugins.tooltip.callbacks.title=ttl;
   drawChart('c-fut-cum',{type:'line', data:{labels:months, datasets:[{label:'누적 손익', data:rows.map(r=>Math.round(r.cum*100)/100),
     borderColor:css('--s1'), backgroundColor:css('--s1'), borderWidth:2, pointRadius:months.length>24?0:4, pointHoverRadius:6, tension:0}]}, options:o2});
+}
+// 투자 탭에 적었던 선물 손익을 매매일지로 옮김 (한 번만, 같은 id로 덮어써서 여러 번 돌아도 중복 안 됨)
+// 메모의 "12/11 23:32 진입 → 12/12 00:23 청산"에서 진입 · 청산 시각을 꺼냄
+const MIG={busy:false};
+function invToFut(e){
+  const d=String(e.date||''), Y=Number(d.slice(0,4));
+  const mt=String(e.memo||'').match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*진입\s*→\s*(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})\s*청산/);
+  let open='', close=d+'T00:00', memo=String(e.memo||'');
+  if(mt){
+    const [, om,od,oh,omi, cm,cd,ch,cmi]=mt.map(Number);
+    const cY=(cm===12 && Number(d.slice(5,7))===1)?Y-1:Y, oY=(om>cm)?cY-1:cY;
+    open=`${oY}-${pad(om)}-${pad(od)}T${pad(oh)}:${pad(omi)}`;
+    close=`${cY}-${pad(cm)}-${pad(cd)}T${pad(ch)}:${pad(cmi)}`;
+    memo=memo.replace(mt[0],'').replace(/^[\s·,]+|[\s·,]+$/g,'');
+  }
+  const has=v=>v!=null && v!=='';
+  return {sym:String(e.name||'').toUpperCase(), side:e.side||'long', lev:num(e.lev)||1, margin:e.margin||'격리',
+    entry:has(e.entry)?num(e.entry):null, exit:has(e.exit)?num(e.exit):null, pnl:num(e.amount), pct:has(e.pct)?num(e.pct):null,
+    held:null, closed:null, open, close, memo, trend:[], tf:[], tfNote:'', sup:null, res:null, cv:'', sl:null, tp1:null, tp2:null, mood:'',
+    from:'invest', createdAt:e.createdAt||Date.now()};
+}
+async function migrateFutPnl(){
+  if(MIG.busy || !store) return;
+  const olds=S.invest.filter(e=>e.market==='fut' && e.kind==='pnl');
+  if(!olds.length) return;
+  MIG.busy=true;
+  try{
+    for(const e of olds){
+      const fid='inv_'+e.id;
+      if(!S.futlog.some(t=>t.id===fid)) await store.set('futlog', fid, invToFut(e));
+      await store.remove('invest', e.id);
+    }
+  }catch(err){ bad(err); }
+  finally{ MIG.busy=false; }
 }
 function editFut(id){
   const t=S.futlog.find(x=>x.id===id), f=$('#fut-form'); if(!t) return;
@@ -1590,7 +1662,7 @@ function editInvest(id){
   f.name.value=e.name||''; f.memo.value=e.memo||'';
   f.side.value=e.side||'long'; f.lev.value=e.lev||1; f.margin.value=e.margin||'격리';
   for(const k of ['entry','exit','pct']) f[k].value=(e[k]==null?'':e[k]);
-  updateInvForm(); setEditMode(f, id);
+  setEditMode(f, id); updateInvForm();
 }
 function editTx(id){
   const t=S.tx.find(x=>x.id===id), f=$('#tx-form'); if(!t) return;
@@ -1783,7 +1855,11 @@ function bindEvents(){
 
   document.addEventListener('click',e=>{
     const eb=e.target.closest('[data-edit]');
-    if(eb){ const [col,id]=eb.dataset.edit.split(':'); col==='invest'?editInvest(id):col==='futlog'?editFut(id):editTx(id); return; }
+    if(eb){
+      const [col,id]=eb.dataset.edit.split(':');
+      if(col==='futlog' && S.ui.tab!=='fut'){ const t=S.futlog.find(x=>x.id===id); if(t && futMonth(t)) S.ui.fMonth=futMonth(t); S.ui.tab='fut'; render(); }
+      col==='invest'?editInvest(id):col==='futlog'?editFut(id):editTx(id); return;
+    }
     const gb=e.target.closest('[data-goto]');
     if(gb){ S.ui.tab=gb.dataset.goto; render(); scrollTo(0,0); return; }
     const cb=e.target.closest('[data-cancel]');
@@ -1829,6 +1905,8 @@ function bindEvents(){
   });
   $('#f-prev').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,-1); render();});
   $('#f-next').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,1); render();});
+  $('#fl-prev').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,-1); render();});
+  $('#fl-next').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,1); render();});
 
   $('#inv-form').addEventListener('submit',e=>{
     e.preventDefault();
@@ -1976,7 +2054,7 @@ async function main(){
     $('#who').textContent=u.email||'';
     showErr('');
     S.invest=[]; S.tx=[]; S.market=[]; S.themes=[]; S.habits=[]; S.habitlog=[]; S.routine={}; S.futlog=[]; S.mkHidden={}; S.loaded={}; AUTO.done=false;
-    store.subscribe(()=>{ render(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
+    store.subscribe(()=>{ render(); migrateFutPnl(); if(S.loaded.market && S.loaded.themes) autoSync(); }, err=>{
       console.error(err);
       showErr('데이터를 불러오지 못했어요 ('+(err.code||err.message)+'). Firestore 규칙이 안내대로 설정됐는지 확인해 주세요.');
     });
