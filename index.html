@@ -82,6 +82,15 @@ form.entry label.wide{grid-column:span 2}
 .jq label.ck{display:inline-flex;flex-direction:row;align-items:center;gap:4px;font-size:14px;color:var(--ink);cursor:pointer}
 .jl{display:inline-flex;align-items:center;gap:4px;color:var(--ink2)}.jin{width:110px}.jin.grow{flex:1;min-width:160px}
 .jq textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink)}
+.sigt{border-collapse:collapse;width:100%;max-width:760px;font-size:13px;margin:6px 0 2px}
+.sigt th,.sigt td{border:1px solid var(--ink2);padding:5px 6px;text-align:center;white-space:nowrap}
+.sigt thead th{background:#404040;color:#fff;font-weight:700}
+.sigt tr.sg td{background:#d9d9d9;color:#111;font-weight:700}
+.sigt td.n{width:28px}.sigt td.tf{font-weight:700}.sigt td.nb{background:var(--surface)}
+.sigt td.rb{background:#9bc28c;color:#111;font-weight:700}.sigt td.rs{background:#e0a0a0;color:#111;font-weight:700}.sigt td.rv{background:#ffe699;color:#111;font-weight:700}
+.sigt td.rv.buy{color:#006100}.sigt td.rv.sell{color:#c00000}
+select.sig{width:100%;min-width:76px;border:0;border-radius:999px;padding:4px 8px;font-weight:700;text-align:center;background:var(--wash);color:var(--ink2);cursor:pointer}
+select.sig[data-v="매수"]{background:#d6eac8;color:#276e27}select.sig[data-v="매도"]{background:#f4cccc;color:#c00000}select.sig[data-v="관망"]{background:#ededed;color:#595959}
 tr.jr td{background:var(--bg);font-size:12px;color:var(--ink2);text-align:left;white-space:normal}
 tr.jr .tag{margin:0 4px 2px 0}
 .btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
@@ -183,6 +192,37 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
     <section class="card">
       <h2>매매일지 쓰기</h2>
       <form class="entry" id="fut-form">
+        <div class="jbox">
+          <div class="jq col" style="padding-top:10px">
+            <b style="display:flex;gap:6px;align-items:center">진입 전 신호 체크표 <span class="hint" style="margin:0;font-weight:400">칸마다 매수 · 매도 · 관망을 고르면 오른쪽이 자동으로 계산돼요</span></b>
+            <div class="tbl-wrap"><table class="sigt">
+              <thead><tr><th colspan="2">신호항목</th><th colspan="2">선택</th><th colspan="2">결과</th></tr></thead>
+              <tbody>
+                <tr class="sg"><td colspan="2">우위신호</td><td colspan="2">5개항목</td><td colspan="2" class="nb"></td></tr>
+                <tr><td class="n">1</td><td>일봉캔들</td><td colspan="2"><select name="sigD" class="sig"></select></td><td colspan="2" class="nb"></td></tr>
+                <tr><td class="n" rowspan="2">2</td><td rowspan="2">이평선</td><td class="tf">5분봉</td><td class="tf">일봉</td><td colspan="2" class="nb"></td></tr>
+                <tr><td><select name="sigMa5" class="sig"></select></td><td><select name="sigMaD" class="sig"></select></td><td colspan="2" class="nb"></td></tr>
+                <tr><td class="n" rowspan="2">3</td><td rowspan="2">추세선</td><td class="tf">5분봉</td><td class="tf">일봉</td><td colspan="2" class="nb"></td></tr>
+                <tr><td><select name="sigTl5" class="sig"></select></td><td><select name="sigTlD" class="sig"></select></td><td colspan="2" class="nb"></td></tr>
+                <tr class="sg"><td colspan="2">진입신호</td><td colspan="2">2개항목</td><td class="rb">매수(BUY)</td><td class="rb" id="sig-buy">0</td></tr>
+                <tr><td class="n">1</td><td>캔들</td><td colspan="2"><select name="sigC" class="sig"></select></td><td class="rs">매도(SELL)</td><td class="rs" id="sig-sell">0</td></tr>
+                <tr><td class="n">2</td><td>볼린저밴드</td><td colspan="2"><select name="sigBb" class="sig"></select></td><td class="rv" id="sig-verdict">신호 없음</td><td class="rv" id="sig-pct"></td></tr>
+              </tbody>
+            </table></div>
+          </div>
+          <div class="jq"><span class="jn">1</span><b>캔들과 거래량이 실제로 확인됐는가?</b>
+            <label class="ck"><input type="radio" name="cv" value="O">O</label>
+            <label class="ck"><input type="radio" name="cv" value="X">X</label></div>
+          <div class="jq"><span class="jn">2</span><b>손절가는 어디인가?</b>
+            <input type="number" name="sl" step="any" inputmode="decimal" class="jin"></div>
+          <div class="jq"><span class="jn">3</span><b>익절가는 어디인가?</b>
+            <span class="jl">1차<input type="number" name="tp1" step="any" inputmode="decimal" class="jin"></span>
+            <span class="jl">2차<input type="number" name="tp2" step="any" inputmode="decimal" class="jin"></span></div>
+          <div class="jq"><span class="jn">4</span><b>심리 상태는?</b>
+            <input name="mood" placeholder="예: 차분함, 조급함, 복수매매 충동" class="jin grow"></div>
+          <div class="jq col"><div style="display:flex;gap:6px;align-items:center"><span class="jn">5</span><b>매매일지</b></div>
+            <textarea name="memo" rows="3" placeholder="진입 근거, 진행 과정, 복기"></textarea></div>
+        </div>
         <label>종목<input name="sym" placeholder="예: SOXLUSDT" required></label>
         <label>포지션<select name="side"><option value="long">롱</option><option value="short">숏</option></select></label>
         <label>레버리지 (배)<input type="number" name="lev" min="1" step="any" value="1"></label>
@@ -195,36 +235,10 @@ table.hgrid th.today{color:var(--accent);font-weight:700;text-decoration:underli
         <label>청산 금액 (USDT)<input type="number" name="closed" step="any" inputmode="decimal"></label>
         <label>진입 시각<input type="datetime-local" name="open" step="1"></label>
         <label>청산 시각<input type="datetime-local" name="close" step="1" required></label>
-        <div class="jbox">
-          <div class="jq"><span class="jn">1</span><b>지금은 어떤 장인가?</b>
-            <label class="ck"><input type="checkbox" name="trend" value="추세장">추세장</label>
-            <label class="ck"><input type="checkbox" name="trend" value="횡보장">횡보장</label>
-            <label class="ck"><input type="checkbox" name="trend" value="하락장">하락장</label></div>
-          <div class="jq"><span class="jn">2</span><b>몇 분 · 몇 시간 · 며칠짜리로 보고 들어가는가?</b>
-            <label class="ck"><input type="checkbox" name="tf" value="분">분</label>
-            <label class="ck"><input type="checkbox" name="tf" value="시간">시간</label>
-            <label class="ck"><input type="checkbox" name="tf" value="일">일</label>
-            <input name="tfNote" placeholder="예: 15분봉, 4시간" class="jin" style="width:150px"></div>
-          <div class="jq"><span class="jn">3</span><b>지지와 저항 구간은 어디인가?</b>
-            <span class="jl">지지<input type="number" name="sup" step="any" inputmode="decimal" class="jin"></span>
-            <span class="jl">저항<input type="number" name="res" step="any" inputmode="decimal" class="jin"></span></div>
-          <div class="jq"><span class="jn">4</span><b>캔들과 거래량이 실제로 확인됐는가?</b>
-            <label class="ck"><input type="radio" name="cv" value="O">O</label>
-            <label class="ck"><input type="radio" name="cv" value="X">X</label></div>
-          <div class="jq"><span class="jn">5</span><b>손절가는 어디인가?</b>
-            <input type="number" name="sl" step="any" inputmode="decimal" class="jin"></div>
-          <div class="jq"><span class="jn">6</span><b>익절가는 어디인가?</b>
-            <span class="jl">1차<input type="number" name="tp1" step="any" inputmode="decimal" class="jin"></span>
-            <span class="jl">2차<input type="number" name="tp2" step="any" inputmode="decimal" class="jin"></span></div>
-          <div class="jq"><span class="jn">7</span><b>심리 상태는?</b>
-            <input name="mood" placeholder="예: 차분함, 조급함, 복수매매 충동" class="jin grow"></div>
-          <div class="jq col"><div style="display:flex;gap:6px;align-items:center"><span class="jn">8</span><b>매매일지</b></div>
-            <textarea name="memo" rows="3" placeholder="진입 근거, 진행 과정, 복기"></textarea></div>
-        </div>
         <button class="btn" type="submit">추가</button>
         <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
-      <p class="hint" style="margin:10px 0 0">위쪽 칸은 OKX 포지션 기록(Position history) 순서예요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 되고, 체크 1~8은 비워도 저장돼요. 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
+      <p class="hint" style="margin:10px 0 0">체크표와 1~5는 비워도 저장돼요. 아래 진입 칸은 OKX 포지션 기록(Position history) 순서예요. 종목 · 실현 손익 · 청산 시각만 꼭 적으면 되고, 손익률을 비우면 진입가 · 청산가 · 레버리지로 계산해요.</p>
     </section>
     <section class="card">
       <div class="filters" style="justify-content:space-between;margin-bottom:6px">
@@ -1347,12 +1361,30 @@ function renderHome(){
 }
 
 /* ---------- 선물 매매내역 (OKX 포지션 기록 형식, 청산 시각 기준 달마다 누적) ---------- */
+// 예전 체크 1~3(장 · 보는 기간 · 지지/저항)은 신호 체크표(sig)로 바뀜. 예전 값은 지우지 않고 목록에만 보여 줌
 const FUT_FIELDS=['sym','side','lev','margin','entry','exit','pnl','pct','held','closed','open','close','memo',
-  'trend','tf','tfNote','sup','res','cv','sl','tp1','tp2','mood'];
-const FUT_MULTI=['trend','tf'];   // 체크박스 여러 개
+  'sig','cv','sl','tp1','tp2','mood'];
+const FUT_MULTI=[];
+const SIG_KEYS=[['sigD','일봉캔들'],['sigMa5','이평선 5분'],['sigMaD','이평선 일봉'],['sigTl5','추세선 5분'],['sigTlD','추세선 일봉'],['sigC','캔들'],['sigBb','볼린저밴드']];
+function sigCalc(sig){
+  const vals=SIG_KEYS.map(([k])=>(sig||{})[k]||'');
+  const buy=vals.filter(v=>v==='매수').length, sell=vals.filter(v=>v==='매도').length;
+  const verdict=!(buy+sell)?'신호 없음':buy>sell?'매수 우위':sell>buy?'매도 우위':'중립';
+  return {buy, sell, verdict, pct:(buy+sell)?Math.max(buy,sell)/(buy+sell)*100:null, any:vals.some(Boolean)};
+}
+function sigRead(f){ const o={}; for(const [k] of SIG_KEYS) if(f[k].value) o[k]=f[k].value; return o; }
+function sigPaint(){
+  const f=$('#fut-form'); f.querySelectorAll('select.sig').forEach(s=>s.dataset.v=s.value);
+  const r=sigCalc(sigRead(f));
+  $('#sig-buy').textContent=r.buy; $('#sig-sell').textContent=r.sell; $('#sig-verdict').textContent=r.verdict;
+  $('#sig-verdict').className='rv'+(r.verdict==='매수 우위'?' buy':r.verdict==='매도 우위'?' sell':'');
+  $('#sig-pct').textContent=r.pct==null?'':r.pct.toFixed(2)+'%';
+}
 function journalHtml(t){
   const has=v=>v!=null&&v!=='';
   const parts=[];
+  const sg=sigCalc(t.sig);
+  if(sg.any) parts.push(`<b>신호</b> <span class="tag">${sg.verdict}${sg.pct==null?'':' '+sg.pct.toFixed(2)+'%'}</span> 매수 ${sg.buy} · 매도 ${sg.sell} <span style="opacity:.75">(${SIG_KEYS.filter(([k])=>t.sig[k]).map(([k,l])=>`${l} ${esc(t.sig[k])}`).join(', ')})</span>`);
   if((t.trend||[]).length) parts.push(`<b>장</b> ${t.trend.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}`);
   if((t.tf||[]).length||t.tfNote) parts.push(`<b>보는 기간</b> ${(t.tf||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')} ${t.tfNote?esc(t.tfNote):''}`);
   if(has(t.sup)||has(t.res)) parts.push(`<b>지지</b> ${has(t.sup)?esc(t.sup):'—'} · <b>저항</b> ${has(t.res)?esc(t.res):'—'}`);
@@ -1491,8 +1523,10 @@ function editFut(id){
   for(const k of FUT_FIELDS){
     if(FUT_MULTI.includes(k)){ f.querySelectorAll(`[name=${k}]`).forEach(c=>c.checked=(t[k]||[]).includes(c.value)); continue; }
     if(k==='cv'){ f.querySelectorAll('[name=cv]').forEach(c=>c.checked=c.value===t.cv); continue; }
+    if(k==='sig'){ for(const [s] of SIG_KEYS) f[s].value=(t.sig||{})[s]||''; continue; }
     if(f[k]) f[k].value=(t[k]==null?'':t[k]);
   }
+  sigPaint();
   if(!t.side) f.side.value='long'; if(!t.margin) f.margin.value='격리'; if(!t.lev) f.lev.value=1;
   setEditMode(f, id);
 }
@@ -1915,8 +1949,7 @@ function bindEvents(){
     const rec={sym:v('sym').toUpperCase(), side:v('side'), lev:n('lev')||1, margin:v('margin'),
       entry:n('entry'), exit:n('exit'), pnl:n('pnl'), pct:n('pct'), held:n('held'), closed:n('closed'),
       open:v('open'), close:v('close'), memo:v('memo'),
-      trend:[...f.querySelectorAll('[name=trend]:checked')].map(c=>c.value), tf:[...f.querySelectorAll('[name=tf]:checked')].map(c=>c.value),
-      tfNote:v('tfNote'), sup:n('sup'), res:n('res'), cv:(f.querySelector('[name=cv]:checked')||{}).value||'',
+      sig:sigRead(f), cv:(f.querySelector('[name=cv]:checked')||{}).value||'',
       sl:n('sl'), tp1:n('tp1'), tp2:n('tp2'), mood:v('mood')};
     if(!rec.sym || rec.pnl==null || !rec.close){ alert('종목, 실현 손익, 청산 시각은 꼭 적어 주세요.'); return; }
     if(rec.open && rec.open>rec.close){ alert('진입 시각이 청산 시각보다 늦어요.'); return; }
@@ -1929,6 +1962,9 @@ function bindEvents(){
       store.add('futlog', {...rec, createdAt:Date.now()}).then(done).catch(bad);
     }
   });
+  $('#fut-form').querySelectorAll('select.sig').forEach(s=>{ s.innerHTML='<option value="">선택</option><option>매수</option><option>매도</option><option>관망</option>'; s.addEventListener('change',sigPaint); });
+  $('#fut-form').addEventListener('reset',()=>setTimeout(sigPaint,0));
+  sigPaint();
   $('#f-prev').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,-1); render();});
   $('#f-next').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,1); render();});
   $('#fl-prev').addEventListener('click',()=>{S.ui.fMonth=shiftMonth(S.ui.fMonth,-1); render();});
