@@ -111,6 +111,9 @@ tr.jr .tag{margin:0 4px 2px 0}
 .evr{display:flex;gap:10px;align-items:baseline;padding:6px 8px;border-radius:8px;background:var(--wash)}.evr.past{opacity:.55}
 .evt{font-variant-numeric:tabular-nums;font-weight:600;min-width:64px}.evs{color:#c98a00;font-size:12px;min-width:40px}.evn{flex:1}
 .tag.hot{background:#c00000;color:#fff}
+.cmr{display:flex;align-items:center;gap:4px;padding:4px 0;border-bottom:1px solid var(--grid);font-size:14px}
+.cmr .nm{flex:1;min-width:0;overflow-wrap:anywhere}.cmr .nm small{color:var(--ink2);margin-left:6px}
+.cmr .chip{padding:2px 10px;font-size:12px}
 .tag{display:inline-block;font-size:12px;border:1px solid var(--border);border-radius:999px;padding:2px 10px;background:var(--wash)}
 .memo{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
 h3{font-size:13px;margin:14px 0 6px;color:var(--ink2);font-weight:600}
@@ -528,6 +531,7 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
         <strong id="b-month"></strong>
         <button class="btn ghost" id="m-next" aria-label="다음 달">›</button>
       </div>
+      <div class="chips" id="b-chips"></div>
     </div>
     <div class="grid cards" id="b-cards"></div>
     <div class="grid two">
@@ -548,15 +552,24 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
         <label>날짜<input type="date" name="date" required></label>
         <label>구분<select name="type" id="tx-type"><option>지출</option><option>수입</option></select></label>
         <label>카테고리<select name="cat" id="tx-cat"></select></label>
+        <label data-exp>결제 방법<select name="pay" id="tx-pay"></select></label>
+        <label data-exp id="tx-inst-box" hidden>할부<select name="inst" id="tx-inst"></select></label>
+        <label data-exp>고정 · 변동<select name="fix" id="tx-fix"><option value="변동">변동지출</option><option value="고정">고정지출</option></select></label>
         <label>금액 (원)<input type="number" name="amount" min="0" step="1" inputmode="numeric" required></label>
         <label>내용<input name="title" placeholder="예: 점심"></label>
         <label>메모 (선택)<input name="memo"></label>
         <button class="btn" type="submit">추가</button>
         <button class="btn ghost" type="button" data-cancel hidden>취소</button>
       </form>
+      <p class="hint" id="tx-inst-hint" style="margin:8px 0 0" hidden></p>
+      <details class="more" id="cat-mgr">
+        <summary>카테고리 · 결제 방법 추가 · 고치기 · 삭제</summary>
+        <p class="hint">이름을 고치면 예전 기록의 이름도 같이 바뀌어요. 삭제하면 고르는 목록에서만 빠지고 예전 기록은 그대로 남아요.</p>
+        <div class="grid two" id="cat-mgr-body"></div>
+      </details>
     </section>
     <section class="card">
-      <h2>이 달의 기록</h2>
+      <h2 id="tx-list-title">이 달의 기록</h2>
       <div class="tbl-wrap" id="tx-list"></div>
     </section>
   </div>
@@ -614,10 +627,8 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
     </section>
     <section class="card">
       <h2>가계부 카테고리</h2>
-      <p class="hint">쉼표(,)로 구분해서 적어 주세요.</p>
-      <label class="hint">지출</label><textarea id="set-exp"></textarea>
-      <label class="hint">수입</label><textarea id="set-inc"></textarea>
-      <button class="btn" id="set-save" style="margin-top:8px">카테고리 저장</button>
+      <p class="hint">카테고리와 결제 방법은 가계부 탭에서 추가하고 고치고 삭제할 수 있어요.</p>
+      <button class="btn ghost" id="set-cats">카테고리 관리 열기</button>
     </section>
     <section class="card">
       <h2>기존 대시보드 데이터 가져오기</h2>
@@ -651,13 +662,16 @@ const DEFAULT_SETTINGS = {
   usdtKrw:1400,
   expCats:['식비','카페','차량관리','쇼핑','의료/건강','문화/여가','투자','저축','대출상환(원금)','대출이자','기타'],
   incCats:['급여','투자수익','기타수입'],
+  fixCats:['대출상환(원금)','대출이자'],          // 기본이 고정지출인 카테고리
+  pays:['현금','카드','탐나는전','체크카드'],
+  instPays:['카드'],                              // 할부를 고를 수 있는 결제 방법
 };
 const PERIOD_LABEL = {'1m':'이번 달','3m':'최근 3개월','ytd':'올해','all':'전체 기간'};
 
 const S = {
   invest:[], tx:[], market:[], themes:{}, settings:JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), loaded:{},
   diary:[], gratitude:[], events:[], routine:{}, futlog:[], mkHidden:{},
-  ui:{tab:'home', fMonth:ym(new Date()), market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', dMonth:ym(new Date()), dType:'diary', dDay:'', fStat:'month'},
+  ui:{tab:'home', fMonth:ym(new Date()), market:'all', period:'3m', month:ym(new Date()), mkPeriod:'3m', mkDay:'', theme:'', dMonth:ym(new Date()), dType:'diary', dDay:'', fStat:'month', bFix:'all'},
 };
 let store = null;
 
@@ -1081,10 +1095,18 @@ function renderBudget(){
   const inc=txm.filter(t=>t.type==='수입').reduce((s,t)=>s+num(t.amount),0);
   const exp=txm.filter(t=>t.type!=='수입').reduce((s,t)=>s+num(t.amount),0);
   const net=inc-exp;
+  const expFix=txm.filter(t=>t.type!=='수입' && fixOf(t)==='고정').reduce((s,t)=>s+num(t.amount),0);
+  const share=v=>exp?` <small class="sub">${Math.round(v/exp*100)}%</small>`:'';
+  const byPay={};
+  txm.filter(t=>t.type!=='수입').forEach(t=>{const k=t.pay||'미지정'; byPay[k]=(byPay[k]||0)+num(t.amount);});
+  const flt=S.ui.bFix, inFlt=t=>flt==='all' || (t.type!=='수입' && fixOf(t)===flt);
+  $('#b-chips').innerHTML=[['all','전체'],['고정','고정지출'],['변동','변동지출']].map(([k,n])=>`<button class="chip${flt===k?' on':''}" data-bfix="${k}">${n}</button>`).join('');
   $('#b-cards').innerHTML=`
     <div class="card"><div class="stat-head"><i class="dot" style="background:var(--s1)"></i>수입</div><div class="hero">${won(inc)}</div></div>
-    <div class="card"><div class="stat-head"><i class="dot" style="background:var(--s2)"></i>지출</div><div class="hero">${won(exp)}</div></div>
-    <div class="card"><div class="stat-head">남은 돈 (수입 − 지출)</div><div class="hero">${net<0?'<span class="neg">−'+won(-net)+'</span>':won(net)}</div></div>`;
+    <div class="card"><div class="stat-head"><i class="dot" style="background:var(--s2)"></i>지출</div><div class="hero">${won(exp)}</div>
+      <dl class="kv" style="margin-top:8px"><div><dt>고정지출</dt><dd>${won(expFix)}${share(expFix)}</dd></div><div><dt>변동지출</dt><dd>${won(exp-expFix)}${share(exp-expFix)}</dd></div></dl></div>
+    <div class="card"><div class="stat-head">남은 돈 (수입 − 지출)</div><div class="hero">${net<0?'<span class="neg">−'+won(-net)+'</span>':won(net)}</div></div>
+    <div class="card"><div class="stat-head">결제 방법별 지출</div>${exp?`<dl class="kv" style="margin-top:8px">${Object.keys(byPay).sort((a,b)=>byPay[b]-byPay[a]).map(k=>`<div><dt>${esc(k)}</dt><dd>${won(byPay[k])}</dd></div>`).join('')}</dl>`:'<p class="hint" style="margin-top:8px">이 달에 지출 기록이 없어요.</p>'}</div>`;
 
   // 12개월
   const ms=[]; for(let k=11;k>=0;k--) ms.push(shiftMonth(m,-k));
@@ -1099,9 +1121,9 @@ function renderBudget(){
 
   // 카테고리별 지출
   const byCat={};
-  txm.filter(t=>t.type!=='수입').forEach(t=>{byCat[t.cat||'기타']=(byCat[t.cat||'기타']||0)+num(t.amount);});
+  txm.filter(t=>t.type!=='수입' && inFlt(t)).forEach(t=>{byCat[t.cat||'기타']=(byCat[t.cat||'기타']||0)+num(t.amount);});
   const cats=Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]);
-  $('#cat-hint').textContent=cats.length?`지출이 큰 순서 · 합계 ${won(exp)}`:'';
+  $('#cat-hint').textContent=cats.length?`${flt==='all'?'':flt+'지출만 · '}지출이 큰 순서 · 합계 ${won(cats.reduce((s,c)=>s+byCat[c],0))}`:'';
   $('#cat-box').style.height=Math.max(200, cats.length*30+40)+'px';
   $('#e-cat').hidden=cats.length>0;
   drawChart('c-cat',{type:'bar',
@@ -1109,13 +1131,91 @@ function renderBudget(){
     options:baseOptions({horizontal:true})});
 
   // 목록
-  const rows=txm.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'') || num(b.createdAt)-num(a.createdAt));
-  $('#tx-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>구분</th><th>카테고리</th><th>금액</th><th>내용</th><th>메모</th><th></th></tr></thead><tbody>'+
-    rows.map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.type)}</td><td class="l">${esc(t.cat)}</td>
-      <td>${t.type==='수입'?'+':'−'}${won(num(t.amount))}</td><td class="l">${esc(t.title)}</td><td class="l">${esc(t.memo)}</td>
+  $('#tx-list-title').textContent='이 달의 기록'+(flt==='all'?'':` (${flt}지출만)`);
+  const rows=txm.filter(inFlt).sort((a,b)=>(b.date||'').localeCompare(a.date||'') || num(b.createdAt)-num(a.createdAt));
+  $('#tx-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>구분</th><th>카테고리</th><th>금액</th><th>결제</th><th>내용</th><th>메모</th><th></th></tr></thead><tbody>'+
+    rows.map(t=>`<tr><td>${esc(t.date)}</td><td>${t.type==='수입'?'수입':fixOf(t)+'지출'}</td><td class="l">${esc(t.cat)}</td>
+      <td>${t.type==='수입'?'+':'−'}${won(num(t.amount))}</td><td>${t.type==='수입'?'':esc(t.pay||'—')}${instOf(t)>1?`<br><small class="hint">할부 ${instOf(t)}개월 · 월 ${perMonth(num(t.amount),instOf(t))}</small>`:''}</td><td class="l">${esc(t.title)}</td><td class="l">${esc(t.memo)}</td>
       <td class="row-btns"><button class="edit" data-edit="tx:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="tx:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">이 달에 기록이 없어요.</p>';
   fillTxCats();
+  renderCatMgr();
+}
+// 고정/변동을 따로 안 고른 예전 기록은 카테고리 기본값을 따름
+function fixOf(t){ return t.fix==='고정'||t.fix==='변동' ? t.fix : catFix(t.cat); }
+function catFix(c){ return (S.settings.fixCats||[]).includes(c) ? '고정' : '변동'; }
+function instOf(t){ return t.type==='수입' ? 1 : Math.max(1, Math.round(num(t.inst))||1); }
+function perMonth(a,n){ return (a%n?'약 ':'')+won(a/n); }
+const INST=[2,3,4,5,6,7,8,9,10,11,12,18,24,36];
+function fillTxPay(){
+  const f=$('#tx-form'), sel=$('#tx-pay'), prev=sel.value, had=sel.options.length>0, list=S.settings.pays, ed=!!f.dataset.editId;
+  sel.innerHTML=list.map(c=>`<option>${esc(c)}</option>`).join('');
+  if(ed && had && !list.includes(prev)) sel.insertAdjacentHTML('beforeend',`<option value="${esc(prev)}">${esc(prev||'미지정')}</option>`);
+  if([...sel.options].some(o=>o.value===prev)) sel.value=prev;
+  if(!$('#tx-inst').options.length) $('#tx-inst').innerHTML='<option value="1">일시불</option>'+INST.map(n=>`<option value="${n}">${n}개월</option>`).join('');
+  paintTxForm();
+}
+function paintTxForm(){
+  const f=$('#tx-form'), out=f.type.value!=='수입';
+  f.querySelectorAll('[data-exp]').forEach(l=>l.hidden=!out);
+  // 할부가 안 되는 결제 방법이어도, 이미 할부로 적힌 기록을 고칠 때는 보여 줌
+  const can=out && ((S.settings.instPays||[]).includes(f.pay.value) || (!!f.dataset.editId && f.dataset.instPay===f.pay.value));
+  $('#tx-inst-box').hidden=!can;
+  const n=can?num(f.inst.value):1, a=Math.abs(num(f.amount.value)), h=$('#tx-inst-hint');
+  h.hidden=!(n>1);
+  h.textContent=n>1 ? `금액 칸에는 전체 금액을 적어 주세요.${a?` ${n}개월로 나누면 한 달에 ${perMonth(a,n)}이에요.`:''} 지출 합계에는 산 달에 전체 금액이 들어가요.` : '';
+}
+function resetTxForm(){
+  const f=$('#tx-form'); clearFields(f,['amount','title','memo']);
+  f.inst.value='1'; f.dataset.fixFor=''; delete f.dataset.instPay; fillTxCats();
+}
+
+// 카테고리 · 결제 방법 관리. flag = 이름 옆 켜고 끄는 표시
+const CAT_KINDS={
+  expCats:{name:'지출 카테고리', field:'cat', flag:'fixCats', on:'고정지출', off:'변동지출', has:t=>t.type!=='수입'},
+  incCats:{name:'수입 카테고리', field:'cat', has:t=>t.type==='수입'},
+  pays:{name:'결제 방법', field:'pay', flag:'instPays', on:'할부 가능', off:'할부 없음', has:t=>t.type!=='수입'},
+};
+function catUsed(key,name){ const k=CAT_KINDS[key]; return S.tx.filter(t=>k.has(t) && t[k.field]===name); }
+function renderCatMgr(){
+  $('#cat-mgr-body').innerHTML=Object.entries(CAT_KINDS).map(([key,k])=>`<div><h3>${k.name}</h3>${S.settings[key].map((c,i)=>{
+    const on=k.flag && (S.settings[k.flag]||[]).includes(c), b=(act,cls,txt,lab)=>`<button type="button" class="${cls}" data-cm="${key}|${act}|${i}" aria-label="${esc(c)} ${lab}" title="${lab}">${txt}</button>`;
+    return `<div class="cmr"><span class="nm">${esc(c)}<small>${catUsed(key,c).length}건</small></span>${k.flag?b('flag','chip'+(on?' on':''),on?k.on:k.off,'눌러서 바꾸기'):''}${i?b('up','edit','↑','위로'):''}${b('ren','edit','✎','이름 고치기')}${b('del','del','✕','삭제')}</div>`;
+  }).join('')}<button type="button" class="btn ghost" style="margin-top:8px" data-cm="${key}|add|0">+ ${k.name} 추가</button></div>`).join('');
+}
+async function catAction(key, act, i){
+  const k=CAT_KINDS[key], list=[...S.settings[key]], cur=list[i], o={...S.settings}, f=$('#tx-form');
+  if(act==='add'){
+    const name=askName('새 '+k.name, '', list); if(!name) return;
+    o[key]=[...list,name];
+  } else if(cur==null) return;
+  else if(act==='up'){ if(i<1) return; list.splice(i,1); list.splice(i-1,0,cur); o[key]=list; }
+  else if(act==='flag'){
+    const fl=o[k.flag]||[]; o[k.flag]=fl.includes(cur)?fl.filter(x=>x!==cur):[...fl,cur];
+    if(!f.dataset.editId) f.dataset.fixFor='';
+  }
+  else if(act==='ren'){
+    const name=askName(k.name+' 이름', cur, list); if(!name) return;
+    const used=catUsed(key,cur);
+    list[i]=name; o[key]=list;
+    if(k.flag) o[k.flag]=(o[k.flag]||[]).filter(x=>x!==name).map(x=>x===cur?name:x);
+    // 적고 있던 칸도 새 이름으로 따라가게
+    const sel=f[k.field];
+    if(sel.value===cur && (key==='pays' || (f.type.value==='수입')===(key==='incCats'))){
+      sel.insertAdjacentHTML('beforeend',`<option>${esc(name)}</option>`); sel.value=name;
+      if(k.field==='cat') f.dataset.fixFor=name; else if(f.dataset.instPay===cur) f.dataset.instPay=name;
+    }
+    await store.saveSettings(o);
+    if(used.length) await store.putMany('tx', used.map(t=>[t.id,{[k.field]:name}]));
+    return;
+  }
+  else if(act==='del'){
+    if(list.length<2){ alert('하나는 남아 있어야 해요. 이름을 고치거나, 새로 추가한 다음 지워 주세요.'); return; }
+    const n=catUsed(key,cur).length;
+    if(!confirm(`"${cur}"을(를) 목록에서 삭제할까요?`+(n?`\n이 이름으로 적은 기록 ${n}건은 지워지지 않고 그대로 남아요.`:''))) return;
+    o[key]=list.filter((_,j)=>j!==i);
+  }
+  await store.saveSettings(o);
 }
 function fillTxCats(){
   const sel=$('#tx-cat'), prev=sel.value;
@@ -1123,14 +1223,16 @@ function fillTxCats(){
   sel.innerHTML=list.map(c=>`<option>${esc(c)}</option>`).join('');
   if(prev && !list.includes(prev) && $('#tx-form').dataset.editId) sel.insertAdjacentHTML('beforeend',`<option>${esc(prev)}</option>`);
   if(prev && [...sel.options].some(o=>o.value===prev)) sel.value=prev;
+  const f=$('#tx-form');
+  if(f.dataset.fixFor!==sel.value){ f.dataset.fixFor=sel.value; f.fix.value=catFix(sel.value); }   // 카테고리를 바꾸면 기본값으로
+  fillTxPay();
 }
 
 /* ---------- 설정 ---------- */
 function renderSettings(){
   $('#set-markets').innerHTML=MARKETS.map(m=>`<label class="row"><input type="checkbox" data-vis="${m.id}" ${S.settings.visibleMarkets.includes(m.id)?'checked':''}>
     <i class="dot" style="background:var(${m.color})"></i>${esc(m.name)}</label>`).join('');
-  if(document.activeElement!==$('#set-exp')) $('#set-exp').value=S.settings.expCats.join(', ');
-  if(document.activeElement!==$('#set-inc')) $('#set-inc').value=S.settings.incCats.join(', ');
+
   if(document.activeElement!==$('#set-rate')) $('#set-rate').value=usdtRate();
 }
 
@@ -1282,11 +1384,12 @@ function demoStore(){
     S.invest.push({id:id(),date:day(25),market:'fut',kind:'wd',amount:300,memo:'예시 인출'});
     S.invest.push({id:'memoTest',date:'2026-12-12',market:'fut',kind:'pnl',amount:7.35,name:'SOXLUSDT',side:'long',lev:2,margin:'격리',entry:30.87,exit:31.83,pct:6.14,memo:'12/11 23:32 진입 → 12/12 00:23 청산'});
     S.invest.push({id:'adjTest',date:'2026-12-15',market:'fut',kind:'pnl',amount:1.17,name:'',memo:''});
+    const DP={'식비':'카드','카페':'체크카드','쇼핑':'카드','차량관리':'카드','의료/건강':'탐나는전'};
     for(let k=0;k<12;k++){
       const mm=shiftMonth(ym(new Date()),-k);
       S.tx.push({id:id(),date:mm+'-10',type:'수입',cat:'급여',amount:2800000,title:'예시 월급'});
       ['식비','카페','차량관리','쇼핑','의료/건강','문화/여가','대출이자'].forEach(c=>{
-        if(rnd()>0.2) S.tx.push({id:id(),date:mm+'-'+pad(1+Math.floor(rnd()*27)),type:'지출',cat:c,amount:Math.round(rnd()*300000/100)*100,title:'예시'});
+        if(rnd()>0.2) S.tx.push({id:id(),date:mm+'-'+pad(1+Math.floor(rnd()*27)),type:'지출',cat:c,amount:Math.round(rnd()*300000/100)*100,title:'예시', ...(k<3?{pay:DP[c]||'현금', ...(c==='쇼핑'?{inst:3}:{})}:{})});
       });
     }
     const TH=['반도체','로봇','2차전지','바이오','조선','방산'], f=v=>(v>0?'+':'')+v.toFixed(2)+'%';
@@ -1857,7 +1960,7 @@ function setEditMode(form, id){
 }
 function clearFields(form, names){ for(const k of names) if(form[k]) form[k].value=''; }
 const INV_FIELDS=['date','market','ccy','kind','amount','name','memo','side','lev','margin','entry','exit','size','pct'];
-const TX_FIELDS=['date','type','cat','amount','title','memo'];
+const TX_FIELDS=['date','type','cat','pay','inst','fix','amount','title','memo'];
 // 폼에 없는 다른 항목은 그대로 두고, 폼이 다루는 항목만 새 값으로 바꾼 전체 기록
 function replaced(old, fields, rec){
   const o={...(old||{})}; delete o.id;
@@ -1880,8 +1983,12 @@ function editTx(id){
   const t=S.tx.find(x=>x.id===id), f=$('#tx-form'); if(!t) return;
   f.dataset.editId=id;
   f.date.value=t.date||''; f.type.value=t.type||'지출';
-  f.cat.innerHTML=`<option>${esc(t.cat||'')}</option>`; f.cat.value=t.cat||''; fillTxCats();
-  f.amount.value=num(t.amount); f.title.value=t.title||''; f.memo.value=t.memo||'';
+  f.cat.innerHTML=`<option>${esc(t.cat||'')}</option>`; f.cat.value=t.cat||''; f.dataset.fixFor=t.cat||'';
+  f.pay.innerHTML=`<option value="${esc(t.pay||'')}"></option>`;
+  const n=instOf(t); if(n>1) f.dataset.instPay=t.pay||''; else delete f.dataset.instPay;
+  if(![...f.inst.options].some(o=>o.value===String(n))) f.inst.insertAdjacentHTML('beforeend',`<option value="${n}">${n}개월</option>`);
+  f.inst.value=String(n); f.fix.value=fixOf(t);
+  f.amount.value=num(t.amount); fillTxCats(); f.title.value=t.title||''; f.memo.value=t.memo||'';
   setEditMode(f, id);
 }
 function editStock(ref){
@@ -1909,6 +2016,12 @@ function bindEvents(){
   $('#m-prev').addEventListener('click',()=>{S.ui.month=shiftMonth(S.ui.month,-1); render();});
   $('#m-next').addEventListener('click',()=>{S.ui.month=shiftMonth(S.ui.month,1); render();});
   $('#tx-type').addEventListener('change',fillTxCats);
+  $('#tx-cat').addEventListener('change',fillTxCats);
+  for(const s of ['#tx-pay','#tx-inst']) $(s).addEventListener('change',paintTxForm);
+  $('#tx-form').amount.addEventListener('input',paintTxForm);
+  $('#b-chips').addEventListener('click',e=>{const b=e.target.closest('[data-bfix]'); if(b){S.ui.bFix=b.dataset.bfix; render();}});
+  $('#cat-mgr-body').addEventListener('click',e=>{const b=e.target.closest('[data-cm]'); if(!b) return; const [key,act,i]=b.dataset.cm.split('|'); catAction(key,act,Number(i)).catch(bad);});
+  $('#set-cats').addEventListener('click',()=>{S.ui.tab='budget'; render(); const d=$('#cat-mgr'); d.open=true; d.scrollIntoView({block:'start'});});
   $('#inv-market').addEventListener('change',updateInvForm);
   $('#inv-form').kind.addEventListener('change',updateInvForm);
 
@@ -2084,7 +2197,7 @@ function bindEvents(){
       if(f.id==='diary-form'){ f.reset(); f.date.value=S.ui.dDay||ymd(new Date()); render(); return; }
       if(f.id==='th-stock-form'){ resetThemeStockForm(); return; }
       clearFields(f, f.id==='inv-form'?['amount','name','memo','entry','exit','pct','real']:f.id==='tx-form'?['amount','title','memo']:['name','theme','change','price','vol','time']);
-      if(f.id==='tx-form') fillTxCats();
+      if(f.id==='tx-form') resetTxForm();
       return;
     }
     const b=e.target.closest('[data-del]'); if(!b) return;
@@ -2094,6 +2207,7 @@ function bindEvents(){
       if(f.dataset.editId===id){
         setEditMode(f,null);
         if(col==='futlog'||col==='diary'||col==='gratitude'||col==='events') f.reset(); else clearFields(f, col==='invest'?['amount','name','memo','entry','exit','pct','real']:['amount','title','memo']);
+        if(col==='tx') resetTxForm();
       }
       store.remove(col,id).catch(bad);
     }
@@ -2154,6 +2268,10 @@ function bindEvents(){
     if(!a){alert('금액을 입력해 주세요.'); return;}
     const rec={date:f.get('date'), type:f.get('type'), cat:f.get('cat'), amount:a,
       title:String(f.get('title')||'').trim(), memo:String(f.get('memo')||'').trim(), createdAt:Date.now()};
+    if(rec.type!=='수입'){
+      rec.fix=f.get('fix'); if(f.get('pay')) rec.pay=f.get('pay');
+      const n=$('#tx-inst-box').hidden?1:num(f.get('inst')); if(n>1) rec.inst=n;
+    }
     const ed=e.target.dataset.editId;
     if(ed){
       const old=S.tx.find(x=>x.id===ed);
@@ -2162,7 +2280,7 @@ function bindEvents(){
       store.set('tx',ed,replaced(old, TX_FIELDS, rec)).catch(bad);
     } else store.add('tx',rec).catch(bad);
     S.ui.month=String(f.get('date')).slice(0,7);
-    e.target.amount.value=''; e.target.title.value=''; e.target.memo.value='';
+    resetTxForm();
   });
 
   $('#set-markets').addEventListener('change',e=>{
@@ -2170,12 +2288,6 @@ function bindEvents(){
     const v=new Set(S.settings.visibleMarkets);
     e.target.checked ? v.add(id) : v.delete(id);
     store.saveSettings({...S.settings, visibleMarkets:MARKETS.map(m=>m.id).filter(x=>v.has(x))}).catch(bad);
-  });
-  $('#set-save').addEventListener('click',()=>{
-    const split=s=>[...new Set(s.split(',').map(x=>x.trim()).filter(Boolean))];
-    const exp=split($('#set-exp').value), inc=split($('#set-inc').value);
-    if(!exp.length || !inc.length){alert('카테고리를 하나 이상 적어 주세요.'); return;}
-    store.saveSettings({...S.settings, expCats:exp, incCats:inc}).then(()=>alert('저장했어요.')).catch(bad);
   });
   $('#rate-save').addEventListener('click',()=>{
     const r=num($('#set-rate').value);
