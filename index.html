@@ -1091,7 +1091,7 @@ function shiftMonth(m, k){const [y,mo]=m.split('-').map(Number); return ym(new D
 function renderBudget(){
   const m=S.ui.month;
   $('#b-month').textContent=m.replace('-','년 ')+'월';
-  const txm=S.tx.filter(t=>(t.date||'').startsWith(m));
+  const parts=txParts(), txm=parts[m]||[];
   const inc=txm.filter(t=>t.type==='수입').reduce((s,t)=>s+num(t.amount),0);
   const exp=txm.filter(t=>t.type!=='수입').reduce((s,t)=>s+num(t.amount),0);
   const net=inc-exp;
@@ -1110,7 +1110,7 @@ function renderBudget(){
 
   // 12개월
   const ms=[]; for(let k=11;k>=0;k--) ms.push(shiftMonth(m,-k));
-  const sum=(mm,type)=>S.tx.filter(t=>(t.date||'').startsWith(mm) && (type==='수입'?t.type==='수입':t.type!=='수입')).reduce((s,t)=>s+num(t.amount),0);
+  const sum=(mm,type)=>(parts[mm]||[]).filter(t=>(type==='수입'?t.type==='수입':t.type!=='수입')).reduce((s,t)=>s+num(t.amount),0);
   const o=baseOptions({legend:true});
   o.scales.x.ticks.callback=function(v){const l=this.getLabelForValue(v); return l.slice(2).replace('-','.');};
   drawChart('c-monthly',{type:'bar',
@@ -1135,7 +1135,7 @@ function renderBudget(){
   const rows=txm.filter(inFlt).sort((a,b)=>(b.date||'').localeCompare(a.date||'') || num(b.createdAt)-num(a.createdAt));
   $('#tx-list').innerHTML=rows.length ? '<table><thead><tr><th>날짜</th><th>구분</th><th>카테고리</th><th>금액</th><th>결제</th><th>내용</th><th>메모</th><th></th></tr></thead><tbody>'+
     rows.map(t=>`<tr><td>${esc(t.date)}</td><td>${t.type==='수입'?'수입':fixOf(t)+'지출'}</td><td class="l">${esc(t.cat)}</td>
-      <td>${t.type==='수입'?'+':'−'}${won(num(t.amount))}</td><td>${t.type==='수입'?'':esc(t.pay||'—')}${instOf(t)>1?`<br><small class="hint">할부 ${instOf(t)}개월 · 월 ${perMonth(num(t.amount),instOf(t))}</small>`:''}</td><td class="l">${esc(t.title)}</td><td class="l">${esc(t.memo)}</td>
+      <td>${t.type==='수입'?'+':'−'}${won(num(t.amount))}</td><td>${t.type==='수입'?'':esc(t.pay||'—')}${instOf(t)>1?`<br><small class="hint">할부 ${t.part}/${instOf(t)}회 · 전체 ${won(num(t.total))}</small>`:''}</td><td class="l">${esc(t.title)}</td><td class="l">${esc(t.memo)}</td>
       <td class="row-btns"><button class="edit" data-edit="tx:${esc(t.id)}" aria-label="고치기" title="고치기">✎</button><button class="del" data-del="tx:${esc(t.id)}" aria-label="삭제" title="삭제">✕</button></td></tr>`).join('')+'</tbody></table>'
     : '<p class="hint">이 달에 기록이 없어요.</p>';
   fillTxCats();
@@ -1145,6 +1145,17 @@ function renderBudget(){
 function fixOf(t){ return t.fix==='고정'||t.fix==='변동' ? t.fix : catFix(t.cat); }
 function catFix(c){ return (S.settings.fixCats||[]).includes(c) ? '고정' : '변동'; }
 function instOf(t){ return t.type==='수입' ? 1 : Math.max(1, Math.round(num(t.inst))||1); }
+// 달마다 들어가는 금액: 할부는 산 달을 1회차로 해서 개월 수만큼 나눔 (나누고 남는 원은 1회차에)
+function txParts(){
+  const by={};
+  for(const t of S.tx){
+    const m=(t.date||'').slice(0,7), n=instOf(t); if(!/^\d{4}-\d{2}$/.test(m)) continue;
+    if(n<2){ (by[m]=by[m]||[]).push(t); continue; }
+    const a=num(t.amount), each=Math.floor(a/n);
+    for(let k=0;k<n;k++){ const mm=shiftMonth(m,k); (by[mm]=by[mm]||[]).push({...t, amount:k?each:a-each*(n-1), part:k+1, total:a}); }
+  }
+  return by;
+}
 function perMonth(a,n){ return (a%n?'약 ':'')+won(a/n); }
 const INST=[2,3,4,5,6,7,8,9,10,11,12,18,24,36];
 function fillTxPay(){
@@ -1163,7 +1174,7 @@ function paintTxForm(){
   $('#tx-inst-box').hidden=!can;
   const n=can?num(f.inst.value):1, a=Math.abs(num(f.amount.value)), h=$('#tx-inst-hint');
   h.hidden=!(n>1);
-  h.textContent=n>1 ? `금액 칸에는 전체 금액을 적어 주세요.${a?` ${n}개월로 나누면 한 달에 ${perMonth(a,n)}이에요.`:''} 지출 합계에는 산 달에 전체 금액이 들어가요.` : '';
+  h.textContent=n>1 ? `금액 칸에는 전체 금액을 적어 주세요.${a?` ${n}개월로 나누면 한 달에 ${perMonth(a,n)}이에요.`:''} 산 달부터 ${n}개월 동안 매달 나눠서 지출에 들어가요.` : '';
 }
 function resetTxForm(){
   const f=$('#tx-form'); clearFields(f,['amount','title','memo']);
@@ -2202,7 +2213,8 @@ function bindEvents(){
     }
     const b=e.target.closest('[data-del]'); if(!b) return;
     const [col,id]=b.dataset.del.split(':');
-    if(confirm('이 기록을 삭제할까요?')){
+    const it=col==='tx' && S.tx.find(x=>x.id===id), im=it?instOf(it):1;
+    if(confirm(im>1?`이 할부 기록을 삭제할까요?\n${im}개월 동안 나눠 넣은 금액이 모두 함께 지워져요.`:'이 기록을 삭제할까요?')){
       const f=$(col==='invest'?'#inv-form':col==='futlog'?'#fut-form':(col==='diary'||col==='gratitude')?'#diary-form':col==='events'?'#ev-form':'#tx-form');
       if(f.dataset.editId===id){
         setEditMode(f,null);
@@ -2280,7 +2292,7 @@ function bindEvents(){
       store.set('tx',ed,replaced(old, TX_FIELDS, rec)).catch(bad);
     } else store.add('tx',rec).catch(bad);
     S.ui.month=String(f.get('date')).slice(0,7);
-    resetTxForm();
+    resetTxForm(); render();
   });
 
   $('#set-markets').addEventListener('change',e=>{
