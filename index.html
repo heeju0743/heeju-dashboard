@@ -1338,13 +1338,16 @@ async function firebaseStore(){
         if(s.exists()) S.settings={...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...s.data()};
         onData();
       }, onErr));
-      unsubs.push(F.onSnapshot(col('market'), s=>{
+      // 기기에 저장된 내용이 서버와 같으면 내용 변화가 없어 알림이 오지 않으므로, '서버 확인됨' 신호까지 받아야 자동 업데이트가 시작됨
+      const META={includeMetadataChanges:true};
+      unsubs.push(F.onSnapshot(col('market'), META, s=>{
+        if(S.loaded.market && !s.docChanges().length) return;   // 상태 신호만 온 경우 다시 그리지 않음
         const all=s.docs.map(d=>({id:d.id,...d.data()}));
         S.market=all.filter(d=>!d.hidden);                       // 지운 날은 표시만 남겨 자동 업데이트가 다시 채우지 않게 함
         S.mkHidden=Object.fromEntries(all.filter(d=>d.hidden).map(d=>[d.date||d.id,1]));
         if(!s.metadata.fromCache) S.loaded.market=true; onData();
       }, onErr));
-      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
+      unsubs.push(F.onSnapshot(F.doc(db,'users',uid,'meta','themes'), META, s=>{S.themes=s.exists()?(s.data().list||[]):[]; if(!s.metadata.fromCache) S.loaded.themes=true; onData();}, onErr));
       unsubs.push(F.onSnapshot(col('futlog'), s=>{S.futlog=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
       unsubs.push(F.onSnapshot(col('diary'), s=>{S.diary=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
       unsubs.push(F.onSnapshot(col('gratitude'), s=>{S.gratitude=s.docs.map(d=>({id:d.id,...d.data()})); onData();}, onErr));
