@@ -118,7 +118,7 @@ tr.jr .tag{margin:0 4px 2px 0}
 .memo{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;margin:8px 0}
 h3{font-size:13px;margin:14px 0 6px;color:var(--ink2);font-weight:600}
 details.more summary{cursor:pointer;color:var(--ink2);font-size:13px;margin:8px 0}
-.habit-today{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.habit-today{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .hb{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);cursor:pointer;text-align:left;font-size:14px}
 .hb-row{display:flex;align-items:center;gap:1px;min-width:0}
 .hb-row .hb{flex:1;min-width:0}
@@ -160,7 +160,7 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
 .dentry .dh b{flex:none}.dentry .dh .tt{flex:1;color:var(--ink2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dentry ol{margin:6px 0 0;padding-left:22px}
 @media (max-width:520px){.dday{min-height:46px;padding:3px}.dday .dt{display:none}}
-@media (max-width:520px){nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0}nav.tabs button{padding:9px 2px;white-space:nowrap}.wrap{padding:10px}.hero{font-size:22px}form.entry label.wide{grid-column:auto}}
+@media (max-width:520px){.hc{width:28px;height:28px;font-size:14px}table.hgrid th:first-child,table.hgrid td:first-child{max-width:110px}nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0}nav.tabs button{padding:9px 2px;white-space:nowrap}.wrap{padding:10px}.hero{font-size:22px}form.entry label.wide{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -192,7 +192,7 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
     <button data-tab="settings">설정</button>
   </nav>
 
-  <!-- 홈: 오늘의 습관 · 오늘의 일기 · 시간별 루틴 -->
+  <!-- 홈: 월별 습관 체크 · 오늘의 습관 · 오늘의 일기 · 시간별 루틴 -->
   <div id="tab-home">
     <section class="card">
       <div class="filters" style="justify-content:space-between;margin-bottom:0">
@@ -216,12 +216,24 @@ form.dform textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px;bo
         <p class="hint" style="margin:6px 0 0">시각은 한국 시간으로 적어요. 미국 지표는 보통 겨울 22:30 · 여름 21:30, FOMC는 겨울 04:00 · 여름 03:00이에요.</p>
       </details>
     </section>
+    <section class="card">
+      <div class="filters" style="justify-content:space-between;margin-bottom:0">
+        <h2 style="margin:0">월별 습관 체크</h2>
+        <div class="month-nav">
+          <button class="btn ghost" type="button" id="hh-prev" aria-label="이전 달">‹</button>
+          <strong id="hh-month"></strong>
+          <button class="btn ghost" type="button" id="hh-next" aria-label="다음 달">›</button>
+        </div>
+      </div>
+      <p class="hint" id="hh-month-hint"></p>
+      <div class="tbl-wrap" id="hh-grid"></div>
+    </section>
     <div class="grid two">
       <div class="home-col">
       <section class="card">
         <div class="filters" style="justify-content:space-between;margin-bottom:0">
           <h2 style="margin:0">오늘의 습관</h2>
-          <button class="btn ghost" type="button" data-goto="habit">달력 · 통계 →</button>
+          <button class="btn ghost" type="button" data-goto="habit">통계 →</button>
         </div>
         <div id="r-prog"></div>
         <p class="hint" id="r-today-hint"></p>
@@ -1712,15 +1724,18 @@ function renderHomeHabits(){
       `<button type="button" class="edit" data-hedit="${esc(h.id)}" aria-label="${esc(h.name)} 이름 바꾸기" title="이름 바꾸기">✎</button>`+
       `<button type="button" class="del" data-hdel="${esc(h.id)}" aria-label="${esc(h.name)} 삭제" title="삭제">✕</button></div>`;
   }).join('');
+  renderHabitGrid(hm, habitStarts(hm), today, 'hh');
 }
-function renderHabitGrid(hm, st, today){
+// k: 'h' 습관 탭, 'hh' 홈 (같은 달을 함께 봄)
+function renderHabitGrid(hm, st, today, k='h'){
   const m=S.ui.hMonth, [Y,M]=m.split('-').map(Number), n=new Date(Y,M,0).getDate();
-  $('#h-month').textContent=`${Y}년 ${M}월`;
-  if(!S.habits.length){ $('#h-grid').innerHTML='<p class="hint">등록된 습관이 없어요.</p>'; $('#h-month-hint').textContent=''; return; }
+  const G=$('#'+k+'-grid'), T=$('#'+k+'-month-hint');
+  $('#'+k+'-month').textContent=`${Y}년 ${M}월`;
+  if(!S.habits.length){ G.innerHTML='<p class="hint">등록된 습관이 없어요.</p>'; T.textContent=''; return; }
   const days=Array.from({length:n},(_,i)=>m+'-'+pad(i+1));
   const last=days.filter(d=>d<=today).pop();
   const r=last ? rateFor(m+'-01', last, hm, st) : {pct:null,got:0,can:0};
-  $('#h-month-hint').textContent = r.pct==null ? '아직 지나지 않은 달이에요.' : `이 달 달성률 ${Math.round(r.pct)}% (${r.got} / ${r.can}) · 칸을 누르면 그날 기록이 바뀌어요`;
+  T.textContent = r.pct==null ? '아직 지나지 않은 달이에요.' : `이 달 달성률 ${Math.round(r.pct)}% (${r.got} / ${r.can}) · 칸을 누르면 그날 기록이 바뀌어요`;
   const wd=d=>new Date(d+'T00:00:00').getDay();
   let h=`<table class="hgrid"><thead><tr><th>습관</th>`+days.map(d=>{
     const w=wd(d), c=[w===6?'sat':'', w===0?'sun':'', d===today?'today':''].join(' ').trim();
@@ -1738,7 +1753,14 @@ function renderHabitGrid(hm, st, today){
     const c=S.habits.filter(x=>isDone(hm,d,x.id)).length;
     return `<td style="color:var(--ink2)">${d>today?'':c}</td>`;
   }).join('')+`<td></td></tr></tbody></table>`;
-  $('#h-grid').innerHTML=h;
+  const x0=G.scrollLeft; G.innerHTML=h;
+  // 좁은 화면: 달을 처음 열 때만 오늘 칸이 보이게 옮기고, 체크할 때는 보던 자리를 지킴
+  if(G.dataset.m===m) G.scrollLeft=x0;
+  else {
+    const t=G.querySelector('th.today');
+    G.scrollLeft=t ? Math.max(0, t.offsetLeft+t.offsetWidth-G.clientWidth+40) : 0;
+    G.dataset.m=m;
+  }
 }
 function renderHabitStats(hm, st, today){
   const mo=ym(new Date());
@@ -2592,8 +2614,10 @@ function bindEvents(){
     store.saveHabits([...S.habits, {id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), name, since:ymd(new Date())}])
       .then(()=>e.target.reset()).catch(bad);
   });
-  $('#h-prev').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,-1); render();});
-  $('#h-next').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,1); render();});
+  for(const k of ['h','hh']){
+    $('#'+k+'-prev').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,-1); render();});
+    $('#'+k+'-next').addEventListener('click',()=>{S.ui.hMonth=shiftMonth(S.ui.hMonth,1); render();});
+  }
   // 일기 · 감사일기 · 시간별 루틴
   document.addEventListener('click',e=>{
     const dd=e.target.closest('[data-dday]'); if(dd){ openDiaryDay(dd.dataset.dday); return; }
